@@ -1,0 +1,24 @@
+{
+  "model_id": "ChronosBolt_Base_L336",
+  "tier": 4,
+  "context_length": 336,
+  "probabilistic": true,
+  "quantiles": [
+    0.1,
+    0.2,
+    0.3,
+    0.4,
+    0.5,
+    0.6,
+    0.7,
+    0.8,
+    0.9
+  ],
+  "note_quantiles": "Native Chronos-Bolt decile head [0.1..0.9]; q05/q95 not natively trained.",
+  "load_time_sec": 1.22,
+  "wall_time_sec": 7.51,
+  "ms_per_day": 20.57,
+  "rss_mb_after": 1398.8,
+  "rss_delta_mb": 855.6,
+  "device": "cpu"
+}

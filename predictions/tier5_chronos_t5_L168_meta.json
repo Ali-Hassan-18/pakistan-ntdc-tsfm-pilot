@@ -1,0 +1,24 @@
+{
+  "model_id": "ChronosT5_Small_L168",
+  "tier": 5,
+  "context_length": 168,
+  "effective_context_length": 168,
+  "native_model_max_context": 512,
+  "num_samples": 50,
+  "probabilistic": true,
+  "quantiles": [
+    0.05,
+    0.1,
+    0.2,
+    0.5,
+    0.8,
+    0.9,
+    0.95
+  ],
+  "load_time_sec": 1.09,
+  "wall_time_sec": 830.19,
+  "ms_per_day": 2274.5,
+  "rss_mb_after": 833.0,
+  "rss_delta_mb": 294.1,
+  "device": "cpu (sharded float32)"
+}

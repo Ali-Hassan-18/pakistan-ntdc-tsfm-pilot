@@ -1,0 +1,24 @@
+{
+  "model_id": "ChronosT5_Small_L720",
+  "tier": 5,
+  "context_length": 720,
+  "effective_context_length": 512,
+  "native_model_max_context": 512,
+  "num_samples": 50,
+  "probabilistic": true,
+  "quantiles": [
+    0.05,
+    0.1,
+    0.2,
+    0.5,
+    0.8,
+    0.9,
+    0.95
+  ],
+  "load_time_sec": 1.11,
+  "wall_time_sec": 1604.54,
+  "ms_per_day": 4396.0,
+  "rss_mb_after": 931.3,
+  "rss_delta_mb": 392.3,
+  "device": "cpu (sharded float32)"
+}

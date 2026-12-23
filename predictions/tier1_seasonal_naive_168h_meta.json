@@ -1,0 +1,11 @@
+{
+  "model_id": "SeasonalNaive_168h",
+  "tier": 1,
+  "context_length": 168,
+  "probabilistic": false,
+  "wall_time_sec": 2.9353,
+  "ms_per_day": 8.042,
+  "rss_mb_after": 172.7,
+  "rss_delta_mb": 6.1,
+  "device": "CPU"
+}

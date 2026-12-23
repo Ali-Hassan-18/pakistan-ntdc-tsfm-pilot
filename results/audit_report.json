@@ -1,0 +1,40 @@
+{
+  "raw_rows": 46632,
+  "raw_columns": [
+    "DATE",
+    "HOUR",
+    "SYSLOAD"
+  ],
+  "hour_sequence_breaks": 0,
+  "dropped_trailing_empty_rows": 24,
+  "corrected_boundary_date_typo_rows": 169,
+  "boundary_typo_continuity_median_delta_mw": 429.0,
+  "boundary_typo_continuity_p95_delta_mw": 846.4,
+  "normal_rows_median_delta_mw": 301.0,
+  "normal_rows_p95_delta_mw": 1088.0,
+  "expected_hourly_span_hours": 46728,
+  "train_hours": 37944,
+  "train_raw_missing_hours": 121,
+  "train_interpolated_le3h_hours": 1,
+  "train_uninterpolated_gt3h_hours": 120,
+  "test_calendar_days": 366,
+  "test_complete_24h_days": 365,
+  "test_dropped_days": [
+    {
+      "date": "2019-06-25",
+      "missing_hours": 1,
+      "missing_timestamps": [
+        "2019-06-25 23:00:00"
+      ]
+    }
+  ],
+  "test_interpolated_hours": 0,
+  "train_range_mw": [
+    473.0,
+    24786.0
+  ],
+  "test_range_mw": [
+    5635.0,
+    22696.0
+  ]
+}
