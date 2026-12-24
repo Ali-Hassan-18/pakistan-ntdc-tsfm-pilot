@@ -1,40 +1,88 @@
 {
   "raw_rows": 46632,
-  "raw_columns": [
-    "DATE",
-    "HOUR",
-    "SYSLOAD"
-  ],
-  "hour_sequence_breaks": 0,
-  "dropped_trailing_empty_rows": 24,
   "corrected_boundary_date_typo_rows": 169,
-  "boundary_typo_continuity_median_delta_mw": 429.0,
-  "boundary_typo_continuity_p95_delta_mw": 846.4,
-  "normal_rows_median_delta_mw": 301.0,
+  "corrected_boundary_date_typo_test_days": 131,
+  "boundary_typo_p95_delta_mw": 846.4,
   "normal_rows_p95_delta_mw": 1088.0,
-  "expected_hourly_span_hours": 46728,
   "train_hours": 37944,
-  "train_raw_missing_hours": 121,
   "train_interpolated_le3h_hours": 1,
   "train_uninterpolated_gt3h_hours": 120,
+  "train_single_hour_glitch": {
+    "2016-07-29 23:00:00": 15852.0,
+    "2016-07-30 00:00:00": 24786.0,
+    "2016-07-30 01:00:00": 14688.0
+  },
   "test_calendar_days": 366,
   "test_complete_24h_days": 365,
   "test_dropped_days": [
     {
       "date": "2019-06-25",
-      "missing_hours": 1,
-      "missing_timestamps": [
-        "2019-06-25 23:00:00"
-      ]
+      "missing_hours": 1
     }
   ],
-  "test_interpolated_hours": 0,
-  "train_range_mw": [
-    473.0,
-    24786.0
-  ],
-  "test_range_mw": [
-    5635.0,
-    22696.0
+  "test_copied_days_ge23h_count": 41,
+  "test_copied_from_1yr_ago_count": 25,
+  "test_clean_non_copied_days": 324,
+  "sample_copied_days": [
+    {
+      "test_date": "2019-05-16",
+      "matched_earlier_date": "2018-05-17",
+      "exact_hours": 23,
+      "lag_days": 364
+    },
+    {
+      "test_date": "2019-05-17",
+      "matched_earlier_date": "2018-05-17",
+      "exact_hours": 24,
+      "lag_days": 365
+    },
+    {
+      "test_date": "2019-05-18",
+      "matched_earlier_date": "2018-05-18",
+      "exact_hours": 24,
+      "lag_days": 365
+    },
+    {
+      "test_date": "2019-05-19",
+      "matched_earlier_date": "2018-05-19",
+      "exact_hours": 24,
+      "lag_days": 365
+    },
+    {
+      "test_date": "2019-05-20",
+      "matched_earlier_date": "2018-05-20",
+      "exact_hours": 24,
+      "lag_days": 365
+    },
+    {
+      "test_date": "2019-05-21",
+      "matched_earlier_date": "2018-05-21",
+      "exact_hours": 24,
+      "lag_days": 365
+    },
+    {
+      "test_date": "2019-05-22",
+      "matched_earlier_date": "2018-05-22",
+      "exact_hours": 24,
+      "lag_days": 365
+    },
+    {
+      "test_date": "2019-05-23",
+      "matched_earlier_date": "2018-05-23",
+      "exact_hours": 24,
+      "lag_days": 365
+    },
+    {
+      "test_date": "2019-06-08",
+      "matched_earlier_date": "2019-06-07",
+      "exact_hours": 23,
+      "lag_days": 1
+    },
+    {
+      "test_date": "2019-07-30",
+      "matched_earlier_date": "2019-07-29",
+      "exact_hours": 24,
+      "lag_days": 1
+    }
   ]
 }

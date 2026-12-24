@@ -1,0 +1,13 @@
+Metric,Comparison (A vs B),Direction,DM (h=1) p,Holm(12) p,HAC(7) p,Holm+HAC p
+MAE,Chronos-Bolt (L=336h) vs Chronos-Bolt (L=168h),A better,0.0095,0.0663,0.0083,0.0579
+MAE,Chronos-Bolt (L=720h) vs Chronos-Bolt (L=168h),A better,0.0013,0.0114,0.0014,0.0152
+MAE,Chronos-Bolt (L=720h) vs Chronos-Bolt (L=336h),A better,0.1182,0.4585,0.1628,0.5031
+MAE,Chronos-Bolt (L=720h) vs MSTL-ETS (24h+168h),A better,0.0372,0.2234,0.0611,0.3462
+MAE,Chronos-Bolt (L=720h) vs LightGBM (Expanding Residual),B better,0.0738,0.369,0.0577,0.3462
+MAE,Chronos-T5-Small (L=720h*) vs LightGBM (Expanding Residual),B better,0.1146,0.4585,0.1258,0.5031
+CRPS,Chronos-Bolt (L=336h) vs Chronos-Bolt (L=168h),A better,0.0043,0.0343,0.0053,0.0424
+CRPS,Chronos-Bolt (L=720h) vs Chronos-Bolt (L=168h),A better,0.0007,0.0082,0.0005,0.0062
+CRPS,Chronos-Bolt (L=720h) vs MSTL-ETS (24h+168h),A better,0.0004,0.0043,0.0017,0.0152
+CRPS,Chronos-Bolt (L=720h) vs LightGBM (Expanding Residual),B better,0.349,0.6981,0.3114,0.6228
+q95,Chronos-T5-Small (L=720h*) vs MSTL-ETS (24h+168h),A better,0.001,0.0103,0.0014,0.0152
+q95,Chronos-T5-Small (L=720h*) vs LightGBM (Expanding Residual),B better,0.7651,0.7651,0.778,0.778
