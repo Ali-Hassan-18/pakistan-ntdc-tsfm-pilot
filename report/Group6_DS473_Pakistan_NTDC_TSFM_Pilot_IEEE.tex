@@ -7,6 +7,8 @@
 \usepackage{booktabs}
 \usepackage{multirow}
 \usepackage{url}
+\usepackage{microtype}
+\usepackage{flushend}
 \usepackage[hidelinks]{hyperref}
 
 \graphicspath{{../figures/}}
@@ -26,101 +28,106 @@
 \maketitle
 
 \begin{abstract}
-Zero-shot Time Series Foundation Models (TSFMs) promise accurate short-term electricity load forecasting (STLF) without per-grid retraining, yet recent empirical benchmarks suffer from critical procedural gaps: short 168-hour context ceilings, omitted multi-seasonal statistical and tree-based baselines, peak-deleting outlier filters, undiagnosed high-frequency smoothing, and discarded probabilistic intervals. We present a strictly leak-free diagnostic pilot on Pakistan's National Transmission and Despatch Company (NTDC) hourly grid demand (2015--2020; 46,632 raw observations), evaluating frozen zero-shot Chronos-Bolt-Base and Chronos-T5-Small (50 sampled trajectories) against Seasonal Naive (168\,h), Biseasonal MSTL-ETS (24\,h+168\,h), and causal Direct Quantile LightGBM over 365 complete, non-overlapping 24-hour test blocks (May 2019--April 2020). Three key findings emerge. First, at Meyer et al.'s 168\,h context cap, Chronos-Bolt-Base (MAE 554.36\,MW) trails both MSTL-ETS (547.63\,MW) and Quantile LightGBM (552.07\,MW); lifting lookback context to 720\,h (1 month) reduces MAE by 5.6\% to 523.51\,MW (Diebold-Mariano $p=0.0013$) and flips the winner before saturating at 1,440\,h ($p=0.964$). Second, Welch Power Spectral Density (PSD) analysis proves that while all median forecasters act as high-frequency ($<12$\,h) low-pass filters---with Chronos-Bolt's high-frequency power retention worsening from 85.0\% at 168\,h to 74.8\% at 1,440\,h---Chronos-T5-Small's individual sampled trajectories retain 117.8\% of high-frequency energy, demonstrating cross-trajectory median phase cancellation rather than intrinsic generative spectral collapse. Third, long-context TSFMs significantly outperform MSTL-ETS and LightGBM in CRPS and upper-tail peak risk ($p \le 0.003$, robust under 7-day Newey-West HAC), whereas uncalibrated LightGBM suffers severe quantile overfitting (57.3\% overall and 49.6\% summer 80\%-interval coverage) and Chronos-T5 still under-covers nominal 90\% bounds (80.7\%), directly motivating Phase~2 conformal calibration and frequency-split hybridization.
+Zero-shot Time Series Foundation Models (TSFMs) promise accurate short-term electricity load forecasting (STLF) without per-grid retraining, yet recent empirical benchmarks suffer from recurring methodological gaps: short 168-hour context ceilings, weak or omitted statistical and tree-based baselines, unverified archive artifacts, confounded spectral metrics, and unadjusted multiple-testing inference. We present a strictly leak-free diagnostic pilot on Pakistan's National Transmission and Despatch Company (NTDC) hourly grid demand (2015--2020; 46,632 raw observations), evaluating frozen zero-shot Chronos-Bolt-Base ($L \in \{168, 336, 720, 1440\}$\,h) and Chronos-T5-Small (50 sampled trajectories) against Seasonal Naive (168\,h and 24\,h), Biseasonal MSTL-ETS (24\,h+168\,h), Rolling 365-day Raw LightGBM, and a validation-tuned Expanding Residual-Target Quantile LightGBM ($y - y_{t-24}$) across 365 complete non-overlapping 24-hour test blocks (May 2019--April 2020) and a verified 324-day clean subset excluding 41 pre-existing duplicated archive days. Three calibrated findings emerge. First, lifting context to $\ge 336$\,h significantly beats Meyer et al.'s 168\,h cap (Chronos-Bolt 720\,h vs.\ 168\,h: MAE $-5.6\%$ to 523.5\,MW, Holm+HAC $p=0.015$; CRPS $-5.7\%$ to 384.9\,MW, $p=0.006$), whereas 720\,h vs.\ 336\,h is non-significant ($p=0.118$) and 1,440\,h saturates. Overall, zero-shot Chronos-Bolt (523.5\,MW, CRPS 384.9\,MW, 13.5\,s CPU) and Chronos-T5 (520.8\,MW, CRPS 388.2\,MW) statistically match the well-engineered local Residual LightGBM (504.2\,MW, CRPS 377.4\,MW; MAE $p=0.074/0.115$, CRPS $p=0.349$, $q_{95}$ $p=0.765$), while Chronos-Bolt runs $16\times$ faster with zero local training, both TSFMs beat MSTL-ETS decisively in probabilistic skill (Holm+HAC $p=0.015$), and Chronos-T5 leads during extreme Summer heatwaves (701.4 vs.\ 722.0\,MW MAE; 82.3 vs.\ 87.8\,MW $q_{95}$ Pinball). Second, concatenating daily forecasts induces artificial midnight cliffs (672--821\,MW vs.\ 480.9\,MW actual) that bias full-series Welch PSDs; artifact-free within-day 24\,h-block FFTs show all median forecasters attenuate $<12$\,h intraday variance (46.6\%--69.5\%), whereas Chronos-T5's 50 individual sample paths retain 94.7\%, confirming no intrinsic generative spectral collapse. Third, under strict Holm-Bonferroni (12 tests) and 7-day Newey-West HAC control, exactly 5/12 headline Diebold-Mariano comparisons survive at $\alpha=0.05$, while residual-target regularization cures raw LightGBM quantile overfitting ($\text{PICP}_{80}$ $57.3\% \to 76.3\%$) and exposes remaining 90\%-interval under-coverage in Chronos-T5 (80.7\%).
 \end{abstract}
 
 \begin{IEEEkeywords}
-Short-term load forecasting, time series foundation models, Chronos, power spectral density, probabilistic forecasting, Pakistan NTDC national grid, zero-leakage evaluation.
+Short-term load forecasting, time series foundation models, Chronos, within-day spectral analysis, probabilistic forecasting, Pakistan NTDC national grid, zero-leakage evaluation.
 \end{IEEEkeywords}
 
 \section{Introduction}
-Accurate 24-hour day-ahead short-term load forecasting (STLF) is indispensable for unit commitment, spinning-reserve scheduling, and voltage stability in power systems where large-scale storage remains economically constrained. In Pakistan's national grid---operated by the National Transmission and Despatch Company (NTDC)---hourly demand exhibits severe non-stationarity driven by rapid year-over-year load growth and an 87\% seasonal swing between mild winters and extreme cooling-dominated summers.
+Accurate 24-hour day-ahead short-term load forecasting (STLF) is indispensable for unit commitment, spinning-reserve scheduling, and frequency stability in power systems where grid-scale storage remains constrained. In Pakistan's national grid---operated by the National Transmission and Despatch Company (NTDC)---hourly demand exhibits strong non-stationarity, multi-year growth plateauing into the 2020 COVID-19 lockdown, and an 87\% seasonal swing between mild winters and extreme cooling-dominated summers.
 
-Recently, pre-trained Time Series Foundation Models (TSFMs) such as Chronos \cite{ansari2024chronos} have enabled zero-shot forecasting without domain-specific training. However, a systematic audit of three foundational 2025--2026 STLF studies---Meyer et al.\ \cite{meyer2025benchmarking}, Dube et al.\ \cite{dube2026survey}, and Thu Tun et al.\ \cite{thutun2026classification}---exposes four recurring procedural shortcomings that risk distorting conclusions:
+Pre-trained Time Series Foundation Models (TSFMs) such as Chronos \cite{ansari2024chronos} enable zero-shot forecasting without grid-specific training. However, a systematic audit of four 2025--2026 STLF studies---Meyer et al.\ \cite{meyer2025benchmarking}, Dube et al.\ \cite{dube2026survey}, Thu Tun et al.\ \cite{thutun2026classification}, and Simeone \cite{simeone2026consumer}---highlights critical procedural gaps that can distort conclusions:
 \begin{enumerate}
-    \item \textbf{Context Cap \& Baseline Omissions:} Meyer et al.\ \cite{meyer2025benchmarking} capped TSFM inputs at 168\,h (one weekly cycle) and compared TSFMs only against neural Transformers and simple seasonal averages, omitting multi-seasonal statistical decomposition (MSTL-ETS) and gradient-boosted trees (LightGBM)---even though LightGBM won Dube et al.'s benchmark \cite{dube2026survey}. Conversely, Dube et al.\ evaluated TSFMs on contaminated Low Carbon London data over a single 2--4 day window with peak-deleting $|Z|>3$ outlier removal.
-    \item \textbf{Undiagnosed Spectral Smoothing:} Both empirical benchmarks observed that zero-shot TSFMs produce overly smooth forecasts that miss sharp spikes, yet neither quantified spectral power loss across frequency bands nor separated median-averaging artifacts from true generative variance collapse.
-    \item \textbf{Discarded Probabilistic Outputs:} Despite highly skewed peak load risk, both benchmarks discarded TSFM predictive distributions and evaluated only deterministic point errors (MAE, RMSE, APNE).
-    \item \textbf{Underreported Compute Footprint:} Wall-clock inference latency and memory consumption were omitted in Meyer et al.\ \cite{meyer2025benchmarking} and flagged as critically underreported across 74 Q1 papers by Thu Tun et al.\ \cite{thutun2026classification}.
+    \item \textbf{Context Ceilings \& Baseline Strength:} Meyer et al.\ \cite{meyer2025benchmarking} capped TSFM context at 168\,h and omitted multi-seasonal statistical decomposition (MSTL-ETS) and gradient-boosted trees (LightGBM), even though LightGBM won Dube et al.'s household benchmark \cite{dube2026survey} (which itself used peak-deleting $|Z|>3$ outlier removal on a short window). Recently, Simeone \cite{simeone2026consumer} benchmarked Chronos-Bolt and other TSFMs on U.S.\ ERCOT load (2020--2024) on consumer CPU hardware across 24--2,048\,h contexts, but compared only against Seasonal Naive (168\,h), SARIMA, and Prophet---omitting strong residual-target tree ensembles and multi-seasonal ETS.
+    \item \textbf{Unverified Archive Quality \& Confounded Spectral Diagnostics:} Utility archives frequently harbor subtle date typos, recording glitches, and duplicated fill-in days that silently bias benchmarks. Moreover, while earlier studies noted qualitatively that TSFMs smooth sharp load spikes \cite{meyer2025benchmarking,dube2026survey}, concatenating independent 24-hour forecasts creates artificial midnight jumps that corrupt standard long-window Welch PSDs.
+    \item \textbf{Probabilistic Peak Risk, Multiple Testing, \& Compute Footprint:} Point errors alone ignore asymmetric upper-tail reserve risk during heatwaves; pairwise significance claims rarely adjust for multiple testing and serial error correlation; and CPU inference latency/memory remains underreported across STLF literature \cite{thutun2026classification}.
 \end{enumerate}
 
-To establish a rock-solid procedural foundation prior to designing Phase~2 interventions, this initial diagnostic pilot rigorously tests three empirical questions on Pakistan's real NTDC national grid load:
+Positioned alongside Simeone \cite{simeone2026consumer}, this pilot provides the first forensic national-grid TSFM benchmark on developing-economy Pakistan NTDC data, pairing strong validation-tuned residual-tree and biseasonal statistical baselines with an artifact-free within-day spectral diagnosis. We test three empirical questions:
 \begin{itemize}
-    \item \textbf{RQ1 (Context Scaling \& Fair Baselines):} Does extending zero-shot lookback context beyond 168\,h ($L \in \{168, 336, 720, 1440\}$\,h) improve multi-seasonal accuracy, and how do TSFMs compare fairly against Biseasonal MSTL-ETS and causal Direct Quantile LightGBM?
-    \item \textbf{RQ2 (Spectral Diagnosis):} Do zero-shot TSFMs lose low-frequency seasonal drift, mid-frequency diurnal/weekly harmonics, or high-frequency ($<12$\,h) transients---and does high-frequency attenuation stem from median averaging or intrinsic spectral collapse?
-    \item \textbf{RQ3 (Probabilistic Peak Risk):} How accurately and reliably do full predictive quantiles capture extreme summer cooling peaks under strictly proper scoring rules (CRPS, Pinball Loss at $q_{90}$/$q_{95}$, PICP, PINAW)?
+    \item \textbf{RQ1 (Context Scaling vs.\ Strong Baselines):} Does extending zero-shot lookback context beyond 168\,h ($L \in \{168, 336, 720, 1440\}$\,h) significantly improve accuracy, and how do frozen TSFMs compare against Seasonal Naive (24\,h/168\,h), Biseasonal MSTL-ETS, and a strong validation-tuned Residual Quantile LightGBM?
+    \item \textbf{RQ2 (Artifact-Free Spectral Diagnosis):} Once midnight stitching discontinuities are eliminated via within-day 24\,h-block FFTs, how much intraday ($<12$\,h) power is lost by median point forecasts versus Chronos-T5's 50 individual sampled trajectories?
+    \item \textbf{RQ3 (Probabilistic Peak Risk \& Multiple-Testing Rigor):} How accurately and reliably do full predictive quantiles capture extreme summer cooling peaks under strictly proper scores (CRPS, $q_{90}$/$q_{95}$ Pinball, PICP, fixed-denominator PINAW) and Holm-Bonferroni + 7-day HAC significance control?
 \end{itemize}
 
 \section{Forensic Data Audit \& Leak-Free Methodology}
 
-\subsection{Dataset Forensic Audit and Timeline Reconstruction}
-We use the publicly archived, CC0~1.0 licensed \textbf{Pakistan NTDC Hourly Load Dataset} (Jan~1, 2015 -- Apr~30, 2020; excluding K-Electric/Karachi and Gilgit-Baltistan), documented in Ullah et al.\ \cite{ullah2023electricity} and hosted on Zenodo (record \texttt{24023127}) via the Open Energy Transition catalog. Programmatic inspection of the raw CSV (\texttt{DATE, HOUR, SYSLOAD}; 46,632 rows) revealed three subtle real-world defects that must be audited prior to modeling:
+\subsection{Dataset Forensic Audit and Archive Findings}
+We evaluate the publicly archived, CC0~1.0 licensed \textbf{Pakistan NTDC Hourly Load Dataset} (Jan~1, 2015--Apr~30, 2020; excluding K-Electric/Karachi and Gilgit-Baltistan), documented in Ullah et al.\ \cite{ullah2023electricity} and hosted on Zenodo (record \texttt{24023127}). Programmatic inspection of the raw CSV (\texttt{DATE, HOUR, SYSLOAD}; 46,632 rows) uncovered four consequential archive properties:
 \begin{itemize}
-    \item \textbf{Trailing Corrupt Placeholder:} The final 24 rows (\texttt{01/05/2020}) contain empty \texttt{SYSLOAD} cells and an Excel epoch error (\texttt{31/12/1904}) on Hour~1; these were dropped cleanly prior to constructing the 46,728-hour calendar grid (2015-01-01 00:00 to 2020-04-30 23:00 PKT, mapping 1-indexed \texttt{HOUR} $1\dots24$ to hour-starting 00:00--23:00).
-    \item \textbf{Off-by-One Boundary \texttt{DATE} Typos (169 Rows):} While \texttt{HOUR} cycles strictly $1\dots24$ with \emph{zero} sequence breaks across all 46,632 rows, 165 intact 24-hour blocks (including 131 days in the 2019--2020 test year) exhibit off-by-1-day Excel \texttt{DATE} typos on Hour~1 or Hour~23--24. Reassigning each intact block ($\ge 22/24$ matching dates) to its modal date prevents silent overwriting of 131+ valid test hours. Continuity verification confirms median $|\Delta y| = 429.0$\,MW and $p_{95} |\Delta y| = 846.4$\,MW across the 169 corrected transitions (tighter than normal hours' $p_{95} = 1,088.0$\,MW).
-    \item \textbf{Genuine Missing Spans vs.\ Authentic Blackouts:} Exactly five 24-hour gaps occur strictly inside the training period (June 5--6 in 2015--2018 and leap day 2016-02-29), alongside two isolated 1-hour missing readings: 2018-02-25 20:00 (training) and 2019-06-25 23:00 (test). Extreme drops in training (473\,MW on Jan~25, 2015; 1,256\,MW on Jan~8, 2015) reflect documented nationwide Pakistani cascading blackouts, while summer highs reach 24,786\,MW (train) and 22,696\,MW (test). We strictly forbid $|Z|>3$ outlier deletion or peak clipping.
+    \item \textbf{Trailing Corrupt Placeholder:} The final 24 rows (\texttt{01/05/2020}) contain empty \texttt{SYSLOAD} entries and an Excel epoch artifact (\texttt{31/12/1904}) on Hour~1; these were removed prior to mapping 1-indexed \texttt{HOUR} $1\dots24$ onto the 46,728-hour PKT grid (2015-01-01 00:00 to 2020-04-30 23:00).
+    \item \textbf{Off-by-One Boundary \texttt{DATE} Typos (169 Rows):} While \texttt{HOUR} cycles strictly $1\dots24$ with \emph{zero} sequence breaks, 165 intact 24-hour blocks (131 in the 2019--2020 test year) exhibit off-by-1-day Excel \texttt{DATE} typos on Hour~1 or Hour~23--24. Assigning each intact block ($\ge 22/24$ matching dates) to its modal date prevents silent overwriting of 131+ valid test hours, with tighter transition continuity ($p_{95}|\Delta y| = 846.4$\,MW vs.\ $1,088.0$\,MW normal).
+    \item \textbf{Verified 1-Hour Recording Glitch vs.\ Real Blackouts:} Exactly five 24-hour gaps occur strictly inside training (June~5--6 in 2015--2018 and leap day 2016-02-29), plus two isolated 1-hour missing readings: 2018-02-25 20:00 (train) and 2019-06-25 23:00 (test). Extreme drops (473\,MW on Jan~25, 2015; 1,256\,MW on Jan~8, 2015) reflect documented Pakistani cascading blackouts, whereas the isolated \textbf{24,786\,MW} spike on \texttt{2016-07-30 00:00} (\texttt{15,852 $\to$ 24,786 $\to$ 14,688\,MW}; Fig.~\ref{fig:eda}a) is a verified 1-hour digit typo for \texttt{14,786\,MW} rather than a physical summer peak. We exclude only this verified 1-hour glitch from Residual LightGBM training targets while still strictly forbidding automated $|Z|>3$ outlier deletion or peak clipping.
+    \item \textbf{Pre-Existing Archive Duplication (41/365 Test Days):} Deep cross-day matching revealed that \textbf{41 of the 365 complete test days} in the raw Zenodo archive duplicate an earlier day in $\ge 23/24$ exact hourly MW values---\textbf{25 copied from $\sim$1 year prior} (e.g., May~17--23, 2019 identically matches May~17--23, 2018 in all 24 hours), alongside same-year copies (e.g., 2019-06-08 and 2019-07-30). Because the archive itself contains upstream utility fill-in days, we never claim ``zero guessed ground truth'' in the raw source; instead, we report every model on \textbf{both All 365 test days and the 324 Clean Non-Copied days} to verify complete ranking invariance.
 \end{itemize}
 
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig0_eda_diagnostics.png}
+\caption{Classical TSA and spectral EDA of Pakistan's NTDC national grid (2015--2020): (a) daily mean/peak trajectory showing the verified 24,786\,MW 1-hour digit typo (2016-07-30) and locked May~2019 test split, (b) seasonal diurnal mean and $q_{95}$ profiles, (c) ACF confirming $\text{ACF}(24\,\text{h})=0.969 > \text{ACF}(168\,\text{h})=0.909$, and (d) baseline training Welch PSD variance decomposition.}
+\label{fig:eda}
+\end{figure*}
+
 \subsection{Strict Zero-Leakage Chronological Split Protocol}
-We lock \textbf{Jan~1, 2015 -- Apr~30, 2019} (37,944\,h) as the initial training split and \textbf{May~1, 2019 -- Apr~30, 2020} (366 calendar days, including leap day 2020-02-29) as the held-out test split:
+We lock \textbf{Jan~1, 2015--Apr~30, 2019} (37,944\,h) as the pre-test history and \textbf{May~1, 2019--Apr~30, 2020} (366 calendar days, including leap day 2020-02-29) as the held-out test year:
 \begin{enumerate}
-    \item \textbf{Zero Test Interpolation:} Only the single 1-hour gap inside training ($\le 3$\,h) is linearly interpolated; the five 24-hour training gaps ($>3$\,h) are never fabricated. In the test year, \emph{zero} ground-truth hours are interpolated; day 2019-06-25 (missing Hour~24) is excluded transparently, leaving \textbf{365 complete, non-overlapping 24-hour test blocks (8,760 real hours)}.
-    \item \textbf{Strictly Causal Context Access:} Every day-ahead forecast for day $D$ is issued at origin $t_{\text{origin}} = (D-1)\,23{:}00$ using strictly past data $t \le t_{\text{origin}}$. When $t_{\text{origin}} = \text{2019-06-25 23:00}$ (forecasting 2019-06-26), the missing origin point is filled causally via $y_{t_{\text{origin}}-24}$ following Meyer et al.\ \cite{meyer2025benchmarking}, with zero lookahead into 2019-06-26 00:00.
-    \item \textbf{Causal Rolling Refits (14-Day Cadence):} Both MSTL-ETS and Quantile LightGBM are trained on causal 365-day rolling windows refit every 14 days strictly on $t \le t_{\text{origin}}$. To avoid fabricating the 2018-06-05/06 24-hour training gap, MSTL-ETS clips its left window boundary at 2018-06-06 08:00 (329--365 days of contiguous real data for the first 36 test days; full 365 days thereafter), while LightGBM drops any training row whose target or lag falls on a missing span.
+    \item \textbf{Zero Pipeline Test Interpolation:} Only the single 1-hour training gap ($\le 3$\,h) is linearly interpolated; the five 24-hour training gaps ($>3$\,h) are never fabricated. In the test year, our pipeline interpolates \emph{zero} ground-truth hours: day 2019-06-25 (missing Hour~24) is excluded transparently, leaving \textbf{365 complete non-overlapping 24-hour blocks (8,760 hours)} and the \textbf{324-day clean non-copied subset (7,776 hours)}.
+    \item \textbf{Strictly Causal Origin Access:} Every day-ahead forecast for day $D$ is issued at $t_{\text{origin}}=(D-1)\,23{:}00$ using strictly $t \le t_{\text{origin}}$. For $D=\text{2019-06-26}$ (where $t_{\text{origin}}=\text{2019-06-25 23:00}$ is missing), the origin reading is filled causally via $y_{t_{\text{origin}}-24}$ following \cite{meyer2025benchmarking}, with unit-tested zero lookahead.
+    \item \textbf{Validation-Year Tuning \& 14-Day Causal Refits:} All hyperparameter selection for our Residual LightGBM baseline was locked strictly on the clean preceding 12-month validation year (\textbf{May~1, 2018--Apr~30, 2019}; 362 complete non-missing days) with zero test peeking. During test evaluation, local models refit causally every 14 days (27 refits) strictly on $t \le t_{\text{origin}}$; MSTL-ETS clips its left 365-day boundary at 2018-06-06 08:00 to avoid the 2018-06-05/06 gap, while LightGBM drops any training row whose target or lag touches a missing span.
 \end{enumerate}
 
-\subsection{Classical TSA and Spectral Characterization}
-Classical diagnostics on the contiguous training series (2018-06-06 08:00 -- 2019-04-30 23:00, $n=7,888$; Fig.~\ref{fig:eda}) confirm strong non-stationarity: Augmented Dickey-Fuller ($\text{ADF}=-1.894$, $p=0.335$) fails to reject a unit root, while KPSS strongly rejects both level ($\text{stat}=10.297$, $p<0.01$) and trend ($\text{stat}=2.263$, $p<0.01$) stationarity. Mean load rises +11.2\% from training (12,509.3\,MW, $\sigma=3,294.0$\,MW) to test (13,911.2\,MW, $\sigma=4,302.9$\,MW), with an 87\% seasonal swing from test Winter (Dec--Feb mean 10,094.5\,MW) to Summer (Jun--Aug mean 18,889.7\,MW, max 22,598\,MW). Autocorrelation confirms nested diurnal and weekly structure ($\text{ACF}(1)=0.9896$, $\text{ACF}(24)=0.9693$, $\text{ACF}(168)=0.9085$), and baseline Welch PSD (\texttt{nperseg=672}\,h, Hann window, 50\% overlap) partitions signal variance into 19.79\% Low ($>168$\,h), 71.56\% Mid ($12\text{--}168$\,h), and 8.65\% High ($<12$\,h).
+\subsection{Classical TSA, Exact YoY Dynamics, and Baseline Spectrum}
+Comparing unequal calendar spans (e.g., 4.33 training years starting in winter against 1 test year) creates seasonal-mix bias. Computing exact \textbf{equal 12-month May--April year-over-year (YoY) averages} reveals the true trajectory: \textbf{2015--16: 11,374\,MW}, \textbf{2016--17: 12,268\,MW}, \textbf{2017--18: 13,678\,MW}, \textbf{2018--19: 13,909\,MW}, and \textbf{2019--20 (Test): 13,911\,MW}---rapid early expansion followed by a flat \textbf{+0.02\%} level entering the test year, further dampened by Pakistan's March~23, 2020 COVID-19 nationwide lockdown in April~2020.
 
-\begin{figure}[!t]
-\centering
-\includegraphics[width=\columnwidth]{fig0_eda_diagnostics.png}
-\caption{Classical TSA and spectral EDA of Pakistan's NTDC national grid (2015--2020): (a) daily mean/peak trajectory and locked May~2019 split, (b) twin-peak summer vs.\ winter diurnal load profiles, (c) ACF confirming 24\,h and 168\,h cycles, and (d) baseline Welch PSD variance decomposition.}
-\label{fig:eda}
-\end{figure}
+On the contiguous pre-test segment (2018-06-06 08:00--2019-04-30 23:00, $n=7,888$; Fig.~\ref{fig:eda}), ADF ($\text{stat}=-1.894$, $p=0.335$) fails to reject a unit root while KPSS strongly rejects level ($10.297$, $p<0.01$) and trend ($2.263$, $p<0.01$) stationarity. Seasonal swing remains massive: test Winter (Dec--Feb) averages 10,094.5\,MW versus Summer (Jun--Aug) 18,889.7\,MW (max 22,598\,MW; full test max 22,696\,MW; true train max 22,491\,MW excluding the 24,786\,MW glitch). Crucially, autocorrelation peaks much higher at the 24-hour lag than the 168-hour lag ($\text{ACF}(1)=0.9896$, $\mathbf{ACF(24)=0.9693 > ACF(168)=0.9085}$), directly motivating a 24-hour Seasonal Naive baseline and lag-24 residual modeling. Baseline training Welch PSD (\texttt{nperseg=672}\,h, Hann window, 50\% overlap) partitions variance into 19.79\% Low ($>168$\,h), 71.56\% Mid ($12\text{--}168$\,h), and 8.65\% High ($<12$\,h).
 
 \subsection{Five-Tier Model Ladder}
-All five tiers are evaluated on identical 365 non-overlapping 24-hour blocks:
+All 11 model configurations are evaluated on identical 365 non-overlapping 24-hour blocks (and the 324 clean days):
 \begin{enumerate}
-    \item \textbf{Tier 1 --- Seasonal Naive (168\,h):} Copies the 24-hour profile from exactly 7 days prior ($y_{t-168}$).
-    \item \textbf{Tier 2 --- Biseasonal MSTL-ETS (24\,h+168\,h):} Implemented via \texttt{statsforecast} (\texttt{AutoETS(ZZN)} trend forecaster with prediction levels \texttt{[60, 80, 90]} yielding exact quantiles $\{0.05, 0.10, 0.20, 0.50, 0.80, 0.90, 0.95\}$), refit every 14 days with daily causal state updating (\texttt{forward}).
-    \item \textbf{Tier 3 --- Direct Multi-Step Quantile LightGBM:} To eliminate 1-step test peeking across $h \in \{1,\dots,24\}$, we train pooled horizon-indexed quantile regressors ($\tau \in \{0.05, 0.10, 0.20, 0.50, 0.80, 0.90, 0.95\}$, 300 trees, 31 leaves, monotonic sorting) using strictly origin-measurable features: last three origin readings ($y_{t_0}, y_{t_0-1}, y_{t_0-2}$), origin differences, same-hour lags ($y_{t-24}, y_{t-48}, y_{t-168}$---always $\le t_0$ since $h \le 24$), causal 24\,h/168\,h rolling mean/std, horizon $h$, cyclical hour/day-of-week/month encodings, and Pakistan Friday/Sunday indicators.
-    \item \textbf{Tier 4 --- Chronos-Bolt-Base (\texttt{amazon/chronos-bolt-base}):} Frozen zero-shot patch-based encoder-decoder swept across $L \in \{168, 336, 720, 1440\}$\,h (native max context 2,048\,h). Audit verified that Chronos-Bolt's quantile head outputs native deciles $[0.10,\dots,0.90]$ only (silently clamping $q_{05}\!\to\!q_{10}$ and $q_{95}\!\to\!q_{90}$); we therefore report $q_{95}$ and 90\% intervals honestly as unavailable for Chronos-Bolt.
-    \item \textbf{Tier 5 --- Chronos-T5-Small (\texttt{amazon/chronos-t5-small}, 50 samples):} Frozen zero-shot autoregressive TSFM at $L \in \{168, 720\}$\,h (logged transparently: native tokenizer \texttt{context\_length} $= 512$\,h truncates $L=720$\,h internally to 512\,h = 21.3 days), yielding arbitrary empirical quantiles including $q_{05}$/$q_{95}$, exact sample CRPS, and individual sample-path PSD.
+    \item \textbf{Tier 1 --- Seasonal Naive (168\,h \& 24\,h):} Replicates the 24-hour load profile from 7 days prior ($y_{t-168}$) and 1 day prior ($y_{t-24}$), directly reflecting $\text{ACF}(24) > \text{ACF}(168)$.
+    \item \textbf{Tier 2 --- Biseasonal MSTL-ETS (24\,h+168\,h):} Implemented via \texttt{statsforecast} (\texttt{AutoETS(ZZN)} with prediction levels \texttt{[60,80,90]} yielding quantiles $\{0.05, 0.10, 0.20, 0.50, 0.80, 0.90, 0.95\}$), refit every 14 days with daily causal state updates (\texttt{forward}).
+    \item \textbf{Tier 3 --- Direct Quantile LightGBM (Raw 365d \& Expanding Residual):} To prevent 1-step lookahead across $h \in \{1,\dots,24\}$, pooled horizon-indexed quantile regressors ($\tau \in \{0.05, 0.10, 0.20, 0.50, 0.80, 0.90, 0.95\}$, monotonic quantile sorting) use strictly origin-measurable features: last three origin readings ($y_{t_0}, y_{t_0-1}, y_{t_0-2}$), origin differences, same-hour lags ($y_{t-24}, y_{t-48}, y_{t-168} \le t_0$), causal 24\,h/168\,h rolling statistics, horizon $h$, cyclical calendar features, and Pakistan Friday/Sunday indicators. We contrast two variants: (a) \textbf{Raw 365d LightGBM} (direct level target $y$, rolling 365-day window, 300 trees, 31 leaves), which exposes standard GBDT quantile overfitting, and (b) \textbf{Expanding Residual LightGBM}, which predicts the differenced residual $\Delta_{24} y_t = y_t - y_{t-24}$ on an expanding history (Jan~2015--$t_{\text{origin}}$, excluding the single 24,786\,MW glitch target) with regularization selected strictly on the 2018--2019 validation year (362 days): \texttt{reg\_strong} (280 trees, 15 leaves, $\text{lr}=0.03$, $\text{min\_child\_samples}=200$, $\text{reg\_alpha}=15$, $\text{reg\_lambda}=40$) achieved the lowest Validation CRPS (\textbf{393.40\,MW}, $\text{PICP}_{80}=72.8\%$, $\text{PICP}_{90}=84.1\%$) versus \texttt{reg\_medium} (396.49\,MW) and \texttt{reg\_light} (401.98\,MW).
+    \item \textbf{Tier 4 --- Chronos-Bolt-Base:} Frozen zero-shot patch-based encoder-decoder (\texttt{amazon/\allowbreak chronos-bolt-base}) swept over $L \in \{168, 336, 720, 1440\}$\,h (max native context 2,048\,h). Because Chronos-Bolt natively outputs deciles $[0.10,\dots,0.90]$ only (clamping $q_{05}\!\to\!q_{10}$ and $q_{95}\!\to\!q_{90}$), we report $q_{95}$ and 90\% intervals honestly as unavailable.
+    \item \textbf{Tier 5 --- Chronos-T5-Small (50 Samples):} Frozen zero-shot autoregressive TSFM (\texttt{amazon/\allowbreak chronos-t5-small}) at $L \in \{168, 720\}$\,h (logged transparently: native \texttt{context\_length} $= 512$\,h truncates $L=720$\,h to 512\,h = 21.3 days), providing full empirical quantiles ($q_{05}$/$q_{95}$), exact 50-sample CRPS, and individual sample-path spectra.
 \end{enumerate}
 
 \subsection{Mathematically Verified Evaluation Metrics}
-All point and probabilistic scores are reported in physical Megawatts (MW) for direct utility interpretability:
+All point and probabilistic scores are reported in physical MW:
 \begin{itemize}
-    \item \textbf{Point Accuracy:} MAE, RMSE, and shift-tolerant Adjusted $p$-Norm Error ($\text{APNE}_{p=4,w=1}$ \cite{haben2014new,meyer2025benchmarking}), solved to exact global optimality per 24\,h block via $O(H)$ dynamic programming (unit-tested against linear sum assignment to $<10^{-9}$).
-    \item \textbf{Spectral Welch PSD Log-Error:} Computed strictly across the two uninterrupted contiguous test segments (2019-05-01--2019-06-24, 1,320\,h; 2019-06-26--2020-04-30, 7,440\,h) with \texttt{nperseg=672}\,h, avoiding spectral leakage from the dropped day. We report signed mean $\log_{10}(P_{\text{pred}}/P_{\text{true}})$ bias and band power ratio ($P_{\text{pred}}/P_{\text{true}}$ in \%) across Low ($>168$\,h), Mid ($12\text{--}168$\,h), and High ($<12$\,h) bands.
-    \item \textbf{Strictly Proper Probabilistic Scores:} Pinball Loss at $q_{90}$ and $q_{95}$; apples-to-apples $\mathbf{CRPS_{\text{core5}}}$ integrated via midpoint weights $[0.15, 0.20, 0.30, 0.20, 0.15]$ over the common native quantile grid $\{0.10, 0.20, 0.50, 0.80, 0.90\}$ (unit-tested within 0.88\% of exact analytical $\mathcal{N}(0,1)$ CRPS $1/\sqrt{\pi}$); exact $O(M\log M)$ 50-sample empirical CRPS \cite{gneiting2007strictly} for Chronos-T5; empirical coverage (PICP at 80\% and 90\%); and interval width in both MW and normalized PINAW using a fixed physical range $R_{\text{test}} = 17,061$\,MW across all tables.
-    \item \textbf{Statistical Significance:} Pairwise two-sided Diebold-Mariano (DM) tests \cite{diebold1995comparing,harvey1997testing} strictly on non-overlapping 24-hour block losses ($T=365$ blocks, $h=1$), supplemented by a 7-day Bartlett Newey-West HAC variance robustness check.
+    \item \textbf{Point Accuracy:} All-365 MAE, Clean-324 MAE, RMSE, and shift-tolerant Adjusted $p$-Norm Error ($\text{APNE}_{p=4,w=1}$ \cite{haben2014new,meyer2025benchmarking}), solved to global optimality per 24\,h block via $O(H)$ dynamic programming (unit-tested against linear sum assignment to $<10^{-9}$).
+    \item \textbf{Artifact-Free Within-Day Spectral Analysis:} Joining 365 independent daily forecasts creates artificial 23:00$\to$00:00 discontinuities (mean midnight jump 672--821\,MW vs.\ 480.9\,MW actual) that spuriously inflate high-frequency energy in concatenated Welch PSDs. We therefore quantify both the midnight stitching cliff and the exact \textbf{artifact-free within-day 24-hour-block FFT} ($|X_d[k]|^2$ averaged across all 365 independent days with zero cross-day boundaries), reporting intraday high-frequency ($<12$\,h, bins $k=3\dots12$) power retention relative to actual load.
+    \item \textbf{Strictly Proper Probabilistic Scores:} Pinball Loss at $q_{90}$ and $q_{95}$; apples-to-apples $\mathbf{CRPS_{\text{core5}}}$ integrated via midpoint weights $[0.15, 0.20, 0.30, 0.20, 0.15]$ over the common native quantile grid $\{0.10, 0.20, 0.50, 0.80, 0.90\}$ (unit-tested within 0.87\% of exact analytical $\mathcal{N}(0,1)$ CRPS $1/\sqrt{\pi}$), reported on both All-365 and Clean-324 days; exact $O(M\log M)$ 50-sample empirical CRPS \cite{gneiting2007strictly} for Chronos-T5; empirical coverage ($\text{PICP}_{80/90}$); and sharpness in MW and fixed-denominator PINAW ($R_{\text{test}} = 17,061$\,MW across all seasons).
+    \item \textbf{Multiple-Testing \& HAC Significance:} Pairwise two-sided Diebold-Mariano (DM) tests \cite{diebold1995comparing,harvey1997testing} strictly on non-overlapping 24-hour block losses ($T=365$, $h=1$), augmented by a 7-day Bartlett Newey-West HAC variance estimator and \textbf{Holm-Bonferroni step-down correction across 12 headline comparisons}.
 \end{itemize}
 
 \begin{table*}[!t]
 \centering
-\caption{Overall Benchmark Comparison Across All 365 Complete Non-Overlapping Test Days (8,760 Hours; May 2019--April 2020). Best values in \textbf{bold}. All runtimes measured on 4-core CPU (Intel Xeon 2.0\,GHz).}
+\caption{Overall Benchmark Comparison Across All 365 Complete Test Days (8,760\,h; May 2019--Apr 2020) and 324 Clean Non-Copied Days. Best non-naive values in \textbf{bold}. All runtimes measured on 4-core CPU (Intel Xeon 2.0\,GHz).}
 \label{tab:overall}
 \resizebox{\textwidth}{!}{%
-\begin{tabular}{lccccccccccccc}
+\begin{tabular}{lcccccccccccc}
 \toprule
-\textbf{Model} & \textbf{$L$ (h)} & \textbf{MAE} & \textbf{RMSE} & \textbf{APNE} & \textbf{CRPS$_{\text{core5}}$} & \textbf{CRPS$_{\text{samp}}$} & \textbf{PB$_{q90}$} & \textbf{PB$_{q95}$} & \textbf{PICP$_{80}$ / W$_{80}$} & \textbf{PICP$_{90}$ / W$_{90}$} & \textbf{High PSD Bias / Ratio} & \textbf{Time (s)} \\
- & & \textbf{(MW)} & \textbf{(MW)} & \textbf{(MW)} & \textbf{(MW)} & \textbf{(MW)} & \textbf{(MW)} & \textbf{(MW)} & \textbf{(\% / MW)} & \textbf{(\% / MW)} & \textbf{($\log_{10}$ / \%)} & \textbf{/ RSS} \\
+\textbf{Model} & \textbf{$L$} & \textbf{MAE} & \textbf{Clean-324} & \textbf{RMSE} & \textbf{APNE} & \textbf{CRPS$_{\text{core5}}$} & \textbf{PB$_{q90}$} & \textbf{PB$_{q95}$} & \textbf{PICP$_{80}$ / W$_{80}$} & \textbf{PICP$_{90}$ / W$_{90}$} & \textbf{Within-Day} & \textbf{Time (s)} \\
+ & \textbf{(h)} & \textbf{(MW)} & \textbf{MAE (MW)} & \textbf{(MW)} & \textbf{(MW)} & \textbf{(MW)} & \textbf{(MW)} & \textbf{(MW)} & \textbf{(\% / MW)} & \textbf{(\% / MW)} & \textbf{$<$12h (\%)} & \textbf{/ RSS} \\
 \midrule
-Seasonal Naive (168\,h) & 168 & 1193.6 & 1619.0 & 1469.8 & 1193.6$^*$ & --- & --- & --- & --- & --- & +0.031 / 101.1\% & 2.9 / 173M \\
-MSTL-ETS (24\,h+168\,h) & 8760 & 547.6 & 806.1 & 796.3 & 415.8 & --- & 133.1 & 84.0 & 81.8\% / 1832 & \textbf{89.2\%} / 2352 & $-$0.166 / 93.7\% & 352.3 / 273M \\
-Quantile LightGBM & 8760 & 552.1 & 796.5 & 787.4 & 425.8 & --- & 137.1 & 86.5 & 57.3\% / 1101 & 72.5\% / 1568 & $-$0.153 / 64.0\% & 207.9 / 277M \\
+Seasonal Naive (168\,h) & 168 & 1193.6 & 1205.0 & 1619.0 & 1469.8 & 1193.6$^*$ & --- & --- & --- & --- & 96.2\% & 2.9 / 173M \\
+Seasonal Naive (24\,h) & 24 & 641.7 & 650.4 & 924.4 & 901.3 & 641.7$^*$ & --- & --- & --- & --- & 99.4\% & 3.4 / 243M \\
+MSTL-ETS (24\,h+168\,h) & 8760 & 547.6 & 547.7 & 806.1 & 796.3 & 415.8 & 133.1 & 84.0 & 81.8\% / 1832 & \textbf{89.2\%} / 2352 & \textbf{69.5\%} & 352.3 / 273M \\
+LightGBM (365d Raw) & 8760 & 552.1 & 564.4 & 796.5 & 787.4 & 425.8 & 137.1 & 86.5 & 57.3\% / 1101 & 72.5\% / 1568 & 46.6\% & 207.9 / 277M \\
+LightGBM (Exp.\ Resid.) & Exp. & \textbf{504.2} & \textbf{506.7} & \textbf{750.9} & \textbf{734.6} & \textbf{377.4} & 108.0 & \textbf{65.0} & 76.3\% / 1554 & 87.3\% / 2105 & 60.5\% & 212.9 / 336M \\
 \midrule
-Chronos-Bolt-Base & 168 & 554.4 & 825.7 & 801.7 & 408.3 & --- & 112.8 & ---$^\dagger$ & 79.2\% / 1674 & ---$^\dagger$ & $-$0.163 / 85.0\% & \textbf{5.1} / 1.39G \\
-Chronos-Bolt-Base & 336 & 533.9 & 791.8 & 781.8 & 391.6 & --- & 110.0 & ---$^\dagger$ & 79.5\% / 1605 & ---$^\dagger$ & $-$0.213 / 84.2\% & 7.5 / 1.40G \\
-Chronos-Bolt-Base & 720 & 523.5 & 775.9 & 765.8 & \textbf{384.9} & --- & \textbf{107.5} & ---$^\dagger$ & \textbf{79.9\%} / 1586 & ---$^\dagger$ & $-$0.242 / 80.0\% & 13.5 / 1.42G \\
-Chronos-Bolt-Base & 1440 & 523.3 & \textbf{773.7} & 766.1 & 385.6 & --- & 108.7 & ---$^\dagger$ & 80.8\% / 1639 & ---$^\dagger$ & $-$0.266 / 74.8\% & 26.5 / 1.40G \\
+Chronos-Bolt-Base & 168 & 554.4 & 549.7 & 825.7 & 801.7 & 408.3 & 112.8 & ---$^\dagger$ & 79.2\% / 1674 & ---$^\dagger$ & 57.7\% & \textbf{5.1} / 1.39G \\
+Chronos-Bolt-Base & 336 & 533.9 & 527.3 & 791.8 & 781.8 & 391.6 & 110.0 & ---$^\dagger$ & 79.5\% / 1605 & ---$^\dagger$ & 58.9\% & 7.5 / 1.40G \\
+Chronos-Bolt-Base & 720 & 523.5 & 517.8 & 775.9 & 765.8 & 384.9 & \textbf{107.5} & ---$^\dagger$ & \textbf{79.9\%} / 1586 & ---$^\dagger$ & 56.4\% & 13.5 / 1.42G \\
+Chronos-Bolt-Base & 1440 & 523.3 & 520.5 & 773.7 & 766.1 & 385.6 & 108.7 & ---$^\dagger$ & 80.8\% / 1639 & ---$^\dagger$ & 52.6\% & 26.5 / 1.40G \\
 \midrule
-Chronos-T5-Small (50\,s) & 168 & 540.1 & 813.0 & 779.8 & 403.3 & 398.2 & 114.0 & 68.4 & 71.0\% / 1373 & 81.8\% / 1816 & $-$0.127 / 84.8\%$^\mathsection$ & 830.2 / 833M \\
-Chronos-T5-Small (50\,s) & 720$^\ddagger$ & \textbf{520.8} & 774.3 & \textbf{758.8} & 388.2 & \textbf{383.2} & 108.6 & \textbf{65.9} & 70.3\% / 1307 & 80.7\% / 1714 & $-$0.146 / 86.7\%$^\mathsection$ & 1604.5 / 931M \\
+Chronos-T5-Small (50\,s) & 168 & 540.1 & 534.5 & 813.0 & 779.8 & 403.3$^\mathsection$ & 114.0 & 68.4 & 71.0\% / 1373 & 81.8\% / 1816 & 61.1\%$^\parallel$ & 830.2 / 833M \\
+Chronos-T5-Small (50\,s) & 720$^\ddagger$ & 520.8 & 514.6 & 774.3 & 758.8 & 388.2$^\mathsection$ & 108.6 & 65.9 & 70.3\% / 1307 & 80.7\% / 1714 & 63.6\%$^\parallel$ & 1604.5 / 931M \\
 \bottomrule
-\multicolumn{13}{l}{\footnotesize $^*$Deterministic floor (CRPS = MAE). $^\dagger$Chronos-Bolt outputs native deciles $[0.1\dots0.9]$ only. $^\ddagger$Truncated internally to native 512\,h limit. $^\mathsection$Sample-path avg: 115.1\% ($L\!=\!168$), 117.8\% ($L\!=\!720$).}
+\multicolumn{13}{l}{\footnotesize $^*$Deterministic floor (CRPS = MAE). $^\dagger$Chronos-Bolt outputs native deciles $[0.1\dots0.9]$ only. $^\ddagger$Truncated internally to native 512\,h limit. $^\mathsection$Exact 50-sample CRPS: 398.2\,MW (168\,h), 383.2\,MW (720\,h$^\ddagger$).} \\
+\multicolumn{13}{l}{\footnotesize $^\parallel$Average within-day $<12$\,h FFT power across 50 individual T5 sample paths: \textbf{98.7\%} ($L\!=\!168$\,h) and \textbf{94.7\%} ($L\!=\!720$\,h$^\ddagger$). Clean-324 CRPS$_{\text{core5}}$: Exp.\ Resid.\ LGBM 379.3, Bolt 720\,h 381.0, T5 720\,h$^\ddagger$ 383.7, MSTL 414.2, Raw LGBM 437.0\,MW.}
 \end{tabular}%
 }
 \end{table*}
@@ -130,95 +137,134 @@ Chronos-T5-Small (50\,s) & 720$^\ddagger$ & \textbf{520.8} & 774.3 & \textbf{758
 \caption{Summer Peak Season Breakdown (June--August 2019; Max Load = 22,598\,MW; Fixed PINAW Denominator $R_{\text{test}}=17,061$\,MW).}
 \label{tab:summer}
 \resizebox{\columnwidth}{!}{%
-\begin{tabular}{lccccccc}
+\begin{tabular}{lcccccccc}
 \toprule
-\textbf{Model} & \textbf{MAE} & \textbf{APNE} & \textbf{CRPS$_{5}$} & \textbf{PB$_{q90}$} & \textbf{PB$_{q95}$} & \textbf{PICP$_{80}$} & \textbf{PICP$_{90}$} \\
+\textbf{Model} & \textbf{MAE} & \textbf{RMSE} & \textbf{APNE} & \textbf{CRPS$_{5}$} & \textbf{PB$_{q90}$} & \textbf{PB$_{q95}$} & \textbf{PICP$_{80}$} & \textbf{PICP$_{90}$} \\
 \midrule
-Seasonal Naive & 1570.5 & 1939.1 & 1570.5 & --- & --- & --- & --- \\
-MSTL-ETS & 763.6 & 1114.9 & 574.4 & 167.7 & 106.1 & 73.4\% & 83.2\% \\
-Quant.\ LightGBM & 799.9 & 1133.7 & 622.4 & 224.3 & 150.8 & 49.6\% & 66.0\% \\
+Naive (168\,h) & 1570.5 & 1925.3 & 1939.1 & 1570.5 & --- & --- & --- & --- \\
+Naive (24\,h) & 934.3 & 1244.8 & 1307.0 & 934.3 & --- & --- & --- & --- \\
+MSTL-ETS & 763.6 & 1089.7 & 1114.9 & 574.4 & 167.7 & 106.1 & 73.4\% & 83.2\% \\
+LGBM (365d Raw) & 799.9 & 1048.4 & 1133.7 & 622.4 & 224.3 & 150.8 & 49.6\% & 66.0\% \\
+LGBM (Exp.\ Res.) & 722.0 & \textbf{997.7} & 1055.6 & 542.1 & 148.1 & 87.8 & 75.4\% & \textbf{85.0\%} \\
 \midrule
-Bolt ($L=168$\,h) & 742.7 & 1081.9 & 560.4 & 148.6 & ---$^\dagger$ & 79.4\% & ---$^\dagger$ \\
-Bolt ($L=336$\,h) & 735.7 & 1091.2 & 548.1 & 144.4 & ---$^\dagger$ & 77.8\% & ---$^\dagger$ \\
-Bolt ($L=720$\,h) & 724.7 & 1078.9 & 540.6 & 140.0 & ---$^\dagger$ & 78.9\% & ---$^\dagger$ \\
-Bolt ($L=1440$\,h) & 721.2 & 1074.9 & 534.9 & \textbf{136.0} & ---$^\dagger$ & \textbf{80.1\%} & ---$^\dagger$ \\
+Bolt ($L=168$\,h) & 742.7 & 1072.8 & 1081.9 & 560.4 & 148.6 & ---$^\dagger$ & 79.4\% & ---$^\dagger$ \\
+Bolt ($L=336$\,h) & 735.7 & 1047.7 & 1091.2 & 548.1 & 144.4 & ---$^\dagger$ & 77.8\% & ---$^\dagger$ \\
+Bolt ($L=720$\,h) & 724.7 & 1034.4 & 1078.9 & 540.6 & 140.0 & ---$^\dagger$ & 78.9\% & ---$^\dagger$ \\
+Bolt ($L=1440$\,h) & 721.2 & 1025.2 & 1074.9 & 534.9 & \textbf{136.0} & ---$^\dagger$ & \textbf{80.1\%} & ---$^\dagger$ \\
 \midrule
-T5 ($L=168$\,h) & 749.6 & 1078.2 & 566.5 & 153.7 & 91.0 & 74.0\% & 82.8\% \\
-T5 ($L=720$\,h$^\ddagger$) & \textbf{701.4} & \textbf{1035.2} & \textbf{530.4} & 139.9 & \textbf{82.3} & 75.1\% & \textbf{83.4\%} \\
+T5 ($L=168$\,h) & 749.6 & 1093.5 & 1078.2 & 566.5 & 153.7 & 91.0 & 74.0\% & 82.8\% \\
+T5 ($L=720$\,h$^\ddagger$) & \textbf{701.4} & 1015.4 & \textbf{1035.2} & \textbf{530.4} & 139.9 & \textbf{82.3} & 75.1\% & 83.4\% \\
 \bottomrule
 \end{tabular}%
 }
 \end{table}
 
 \section{Empirical Results and Diagnostic Findings}
-Master overall and Summer peak results are presented in Tables~\ref{tab:overall} and~\ref{tab:summer}.
+Full-year, Clean-324, and Summer peak results are presented in Tables~\ref{tab:overall} and~\ref{tab:summer}. Crucially, removing the 41 pre-existing duplicated test days preserves every headline model ranking across both MAE (Clean-324: Residual LightGBM 506.7, Chronos-T5 720\,h$^\ddagger$ 514.6, Chronos-Bolt 720\,h 517.8, MSTL-ETS 547.7, Raw LightGBM 564.4, Naive 24\,h 650.4, Naive 168\,h 1,205.0\,MW) and CRPS$_{\text{core5}}$ (379.3, 383.7, 381.0, 414.2, and 437.0\,MW, respectively), with zero-shot TSFMs actually improving by 5--7\,MW on clean non-copied days.
 
-\subsection{Finding 1: Context Scaling Reverses the Benchmark Winner}
-Fig.~\ref{fig:scaling} directly validates our first research question. At Meyer et al.'s 168-hour context ceiling, frozen \textbf{Chronos-Bolt-Base} (MAE 554.4\,MW) actually underperforms both omitted baselines---\textbf{Biseasonal MSTL-ETS} (547.6\,MW) and \textbf{Direct Quantile LightGBM} (552.1\,MW)---with statistically indistinguishable block MAE ($p=0.595$ and $p=0.899$). With only one weekly cycle visible, a zero-shot TSFM cannot separate recurring weekly routines (Pakistan's Friday commercial dip and Sunday holiday) from transient weather anomalies.
+\subsection{Finding 1: Context $\ge 336$\,h Beats the 168\,h Cap, While Zero-Shot TSFMs Statistically Match Tuned Residual Trees}
+Fig.~\ref{fig:scaling} illustrates context scaling against our expanded baseline suite. First, adding \textbf{Seasonal Naive (24\,h)} slashes naive MAE nearly in half relative to 168\,h (641.7 vs.\ 1,193.6\,MW), validating our ACF finding; every forecasting model still beats Naive (24\,h) highly significantly ($p < 10^{-5}$).
 
-Lifting the lookback context from $168\to336\to720$\,h produces steep, monotonic gains: Chronos-Bolt MAE drops by \textbf{30.9\,MW ($-5.6\%$, DM $p=0.0013$, HAC $p=0.0014$)}, RMSE drops by 6.0\% ($825.7\to775.9$\,MW), and CRPS$_{\text{core5}}$ drops by 5.7\% ($408.3\to384.9$\,MW, $p=0.0007$), reversing the benchmark ordering. Between 1 and 2 months ($720\to1440$\,h), overall accuracy saturates ($523.5\to523.3$\,MW, $p=0.964$) while CPU inference latency doubles ($13.5\to26.5$\,s), though $L=1440$\,h retains a modest edge during sustained Summer heatwaves ($724.7\to721.2$\,MW). \textbf{Chronos-T5-Small} ($L=720$\,h, effective 512\,h) achieves the lowest overall MAE (520.8\,MW), APNE (758.8\,MW), and Summer MAE (701.4\,MW), but requires \textbf{119$\times$ more CPU compute} (1,604.5\,s vs.\ 13.5\,s for Chronos-Bolt 720\,h) for a non-significant overall MAE margin ($p=0.762$).
+Second, at Meyer et al.'s 168-hour ceiling, zero-shot \textbf{Chronos-Bolt-Base} (MAE 554.4\,MW) trails MSTL-ETS (547.6\,MW), Raw LightGBM (552.1\,MW), and Residual LightGBM (504.2\,MW). Lifting lookback history to \textbf{two or more weeks ($\ge 336$\,h)} yields statistically verified gains over 168\,h: moving $168\to 336$\,h lowers Chronos-Bolt CRPS$_{\text{core5}}$ from 408.3 to 391.6\,MW (DM $p=0.0043$, Holm+HAC $p=0.0424$) and MAE from 554.4 to 533.9\,MW (DM $p=0.0095$, Holm+HAC $p=0.0579$). Extending to $720$\,h (1 month) deepens the gain over 168\,h to \textbf{$-5.6\%$ MAE} (523.5\,MW, Holm+HAC $p=0.0152$) and \textbf{$-5.7\%$ CRPS} (384.9\,MW, Holm+HAC $p=0.0062$). However, we explicitly note that the incremental step from \textbf{336\,h to 720\,h is not statistically significant} (MAE $p=0.118$, CRPS $p=0.162$), and extending further to 1,440\,h saturates completely (MAE 523.3\,MW, $p=0.964$; CRPS 385.6\,MW, $p=0.840$) while doubling CPU inference time ($13.5\to 26.5$\,s).
+
+Third, engineering a strong local baseline changes the narrative honestly. While both long-context TSFMs decisively beat MSTL-ETS and Raw 365d LightGBM in probabilistic skill (Bolt 720\,h vs.\ MSTL-ETS CRPS Holm+HAC $p=0.0152$; T5 720\,h$^\ddagger$ vs.\ MSTL-ETS $q_{95}$ Holm+HAC $p=0.0152$), our validation-tuned \textbf{Expanding Residual LightGBM} achieves the lowest overall point MAE (504.2\,MW), RMSE (750.9\,MW), APNE (734.6\,MW), and CRPS$_{\text{core5}}$ (377.4\,MW). Crucially, \textbf{frozen zero-shot Chronos-Bolt (720\,h) and Chronos-T5 (720\,h$^\ddagger$) statistically match Residual LightGBM overall} across all tested metrics: MAE ($p=0.074$ and $p=0.115$; Holm+HAC $p=0.346$ and $0.503$), CRPS ($p=0.349$ and $p=0.184$), and $q_{95}$ Pinball ($p=0.765$ for T5 vs.\ Residual LightGBM). Operationally, Chronos-Bolt (720\,h) reaches this statistical parity in \textbf{13.5\,s on CPU---15.8$\times$ faster than Residual LightGBM (212.9\,s)}---with zero local training or feature engineering. Furthermore, during \textbf{extreme Summer heatwaves} (Table~\ref{tab:summer}), zero-shot \textbf{Chronos-T5-Small ($L=720$\,h$^\ddagger$)} still leads overall in Summer MAE (701.4 vs.\ 722.0\,MW), APNE (1,035.2 vs.\ 1,055.6\,MW), CRPS (530.4 vs.\ 542.1\,MW), and $q_{95}$ Pinball (82.3 vs.\ 87.8\,MW), though at $119\times$ higher CPU latency than Chronos-Bolt (1,604.5 vs.\ 13.5\,s).
 
 \begin{figure*}[!t]
 \centering
-\includegraphics[width=0.96\textwidth]{fig3_context_scaling.png}
-\caption{Finding 1 --- Multi-seasonal context scaling ($L = 168\to1440$\,h) on Pakistan's NTDC grid across (a) MAE, (b) common-grid CRPS$_{\text{core5}}$, and (c) upper-tail $q_{90}$/$q_{95}$ Pinball Loss against causal MSTL-ETS and Quantile LightGBM baselines.}
+\includegraphics[width=0.95\textwidth,trim=0 0 0 34bp,clip]{fig3_context_scaling.png}
+\caption{Finding 1 --- Multi-seasonal context scaling ($L=168\to1440$\,h) on Pakistan's NTDC grid across (a) MAE, (b) common-grid CRPS$_{\text{core5}}$, and (c) upper-tail $q_{90}$/$q_{95}$ Pinball Loss against MSTL-ETS, Raw 365d LightGBM, and validation-tuned Expanding Residual LightGBM.}
 \label{fig:scaling}
 \end{figure*}
 
-\subsection{Finding 2: Median Phase Cancellation vs.\ Spectral Collapse}
-Fig.~\ref{fig:psd} resolves the spectral smoothing failure mode noted qualitatively in \cite{meyer2025benchmarking,dube2026survey}. Across the Mid seasonal band ($12\text{--}168$\,h), all models accurately reproduce the sharp 24\,h and 12\,h diurnal needles ($\approx 0$\,dB). However, across non-harmonic \textbf{High-frequency transients ($<12$\,h)}, every median forecaster acts as a low-pass filter ($-2$ to $-6$\,dB attenuation):
+\subsection{Finding 2: Midnight Stitching Artifacts \& Artifact-Free Within-Day Spectral Diagnosis}
+A critical methodological audit uncovered a subtle spectral pitfall in day-ahead STLF evaluation. Concatenating 365 independently issued 24-hour forecasts into a single year-long series introduces artificial step discontinuities at every midnight boundary (23:00$\to$00:00): whereas actual NTDC load exhibits a mean midnight step of \textbf{480.9\,MW} (RMSE 580.6\,MW), concatenated forecasts exhibit mean midnight cliffs of \textbf{671.6--820.6\,MW} (RMSE 856.5--1,126.2\,MW; e.g., Residual LightGBM 671.6\,MW, Raw LightGBM 690.5\,MW, MSTL-ETS 773.1\,MW, Chronos-Bolt 755.6--820.6\,MW, Chronos-T5 796.7--804.0\,MW). Because step discontinuities inject broadband $1/f^2$ energy, naive Welch PSDs on stitched forecasts artificially inflate high-frequency power.
+
+Evaluating \textbf{artifact-free within-day 24-hour-block FFTs} (Fig.~\ref{fig:psd}, zero cross-day boundaries) isolates true intraday ($<12$\,h, bins $k=3\dots12$) dynamics cleanly:
 \begin{itemize}
-    \item \textbf{Context-Smoothing Trade-Off in Chronos-Bolt:} Expanding Chronos-Bolt's context from $168\to1440$\,h improves MAE yet \emph{monotonically worsens high-frequency attenuation}: $<12$\,h power retention falls from \textbf{85.0\% $\to$ 84.2\% $\to$ 80.0\% $\to$ 74.8\%} (signed log-bias $-0.163\to-0.266$). Direct quantile heads average over longer histories at the expense of erasing one quarter of intraday ramping variance.
-    \item \textbf{Broadband Damping in Trees vs.\ Harmonic Retention in MSTL:} Quantile LightGBM exhibits the strongest broadband damping (64.0\% high-freq power retained; $-0.229\log_{10}$ low-band bias), whereas MSTL-ETS retains 93.7\% high-freq power and near-zero low-band bias ($+0.0006$) via explicit seasonal components.
-    \item \textbf{Decisive Sample-Path Test (Chronos-T5):} Whereas Chronos-T5-Small's \emph{median} forecast retains 86.7\% high-frequency power (bias $-0.146$), the average Welch PSD of its \textbf{50 individual sampled trajectories} retains \textbf{117.8\%} of actual high-frequency power (bias $+0.308$, sitting $+2$ to $+4$\,dB above actual in Fig.~\ref{fig:psd}). This proves that generative TSFMs do \emph{not} suffer intrinsic spectral variance collapse; rather, high-frequency loss in point forecasts is largely cross-trajectory median phase cancellation of stochastically timed ramps.
+    \item \textbf{Universal Median Smoothing:} Every median point forecaster naturally dampens fast stochastic intraday variance: \textbf{MSTL-ETS retains 69.5\%}, \textbf{Chronos-T5 (720\,h$^\ddagger$) median 63.6\%} (61.1\% at 168\,h), \textbf{Residual LightGBM 60.5\%}, \textbf{Chronos-Bolt} 57.7\% ($L=168$\,h) $\to$ 58.9\% (336\,h) $\to$ 56.4\% (720\,h) $\to$ \textbf{52.6\%} (1,440\,h), and \textbf{Raw 365d LightGBM 46.6\%}. Extending Chronos-Bolt beyond 336\,h introduces modest additional intraday smoothing ($58.9\% \to 52.6\%$).
+    \item \textbf{No Intrinsic Generative Spectral Collapse:} In sharp contrast to its 63.6\% median curve, the average within-day FFT spectrum of \textbf{Chronos-T5-Small's 50 individual sampled trajectories retains 94.7\%} of actual $<12$\,h intraday power at $L=720$\,h$^\ddagger$ (\textbf{98.7\%} at $L=168$\,h; Fig.~\ref{fig:psd}a--b). This cleanly demonstrates that generative TSFMs do \emph{not} suffer intrinsic spectral variance collapse: individual trajectories preserve nearly full intraday roughness, while point-wise median aggregation naturally averages out stochastically timed intraday fluctuations.
 \end{itemize}
-
-\begin{figure}[!t]
-\centering
-\includegraphics[width=\columnwidth]{fig2_welch_psd_spectral.png}
-\caption{Finding 2 --- Log-log Welch PSD (top) and relative spectral gain in dB (bottom) across contiguous test segments. Median curves attenuate $<12$\,h transients by $-2$ to $-6$\,dB, while Chronos-T5 individual sample paths (orange) retain 117.8\% high-frequency energy.}
-\label{fig:psd}
-\end{figure}
-
-\subsection{Finding 3: Probabilistic Peak Risk, Calibration \& Significance}
-On strictly proper probabilistic scoring, long-context zero-shot TSFMs decisively outperform both baselines. \textbf{Chronos-Bolt-Base} ($L=720$\,h) delivers the best overall CRPS$_{\text{core5}}$ (384.9\,MW), lowest $q_{90}$ Pinball (107.5\,MW), and near-exact 80\% nominal coverage ($\text{PICP}_{80}=79.9\%$, width 1,586\,MW), beating both MSTL-ETS (415.8\,MW; DM $p=0.0004$, HAC $p=0.0017$) and Quantile LightGBM (425.8\,MW; DM $p=0.0011$, HAC $p=0.0061$).
-
-Because Chronos-Bolt cannot natively output $q_{05}$/$q_{95}$, \textbf{Chronos-T5-Small} ($L=720$\,h$^\ddagger$) provides the critical upper-tail benchmark, achieving the lowest $q_{95}$ Pinball overall (65.9\,MW) and during Summer peaks (82.3\,MW)---highly significantly outperforming MSTL-ETS (84.0/106.1\,MW; DM $p=0.0010$, HAC $p=0.0014$) and LightGBM (86.5/150.8\,MW; DM $p=0.0005$, HAC $p=0.0348$). Yet Chronos-T5 exhibits systematic 90\%-interval under-coverage ($\text{PICP}_{90}=80.7\%$ overall; 83.4\% Summer), leaving a 7--9 percentage-point reliability deficit.
-
-\begin{figure}[!t]
-\centering
-\includegraphics[width=\columnwidth]{fig1_summer_peak_week.png}
-\caption{Finding 3 --- Peak summer heatwave week (2019-06-28--2019-07-04, max 22,598\,MW). Actual load repeatedly exceeds Quantile LightGBM's 90\% upper bound, while Chronos-Bolt and Chronos-T5 track the heatwave escalation.}
-\label{fig:summer}
-\end{figure}
-
-Conversely, \textbf{Quantile LightGBM} suffers severe out-of-sample under-coverage: $\text{PICP}_{80}=57.3\%$ overall, collapsing to \textbf{49.6\%} in Summer ($\text{PICP}_{90}=66.0\%$ Summer; Fig.~\ref{fig:summer}). Auditing LightGBM's training residuals confirmed 80.74\% \emph{in-sample} 80\%-interval coverage, diagnosing textbook GBDT quantile overfitting under non-stationary summer growth \cite{romano2019conformalized} rather than implementation leakage. Fig.~\ref{fig:dm} summarizes all pairwise block DM p-values ($T=365$). Under the stricter 7-day Newey-West HAC check, CRPS$_{\text{core5}}$ and $q_{95}$ Pinball gains of long-context TSFMs remain significant at $\alpha=0.05$ across every baseline comparison, while Chronos-Bolt 720\,h vs.\ MSTL-ETS MAE becomes borderline ($p_{\text{HAC}}=0.061$ vs.\ $p_{h=1}=0.037$) whereas Chronos-T5 720\,h vs.\ MSTL-ETS remains significant ($p_{\text{HAC}}=0.042$).
 
 \begin{figure*}[!t]
 \centering
-\includegraphics[width=0.96\textwidth]{fig4_dm_heatmaps.png}
-\caption{Pairwise two-sided Diebold-Mariano p-value heatmaps strictly on non-overlapping 24-hour block losses ($T=365$ days) for (a) MAE and (b) CRPS$_{\text{core5}}$. Triangles ($\blacktriangledown$) indicate that the row model achieves lower loss than the column model ($^*p<0.05$, $^{**}p<0.01$).}
+\includegraphics[width=0.95\textwidth,trim=0 0 0 34bp,clip]{fig2_welch_psd_spectral.png}
+\caption{Finding 2 --- Artifact-free within-day (24\,h-block) spectral diagnosis eliminating midnight stitching cliffs (480.9\,MW actual vs.\ 672--821\,MW stitched forecasts): (a) mean within-day FFT power spectrum across diurnal and $<12$\,h intraday frequencies, and (b) clean $<12$\,h intraday power retention relative to actual load, contrasting median forecasters (46.6\%--69.5\%) against Chronos-T5's 50 individual sample paths (94.7\%).}
+\label{fig:psd}
+\end{figure*}
+
+\subsection{Finding 3: Probabilistic Peak Risk, Calibration, \& Holm+HAC Significance}
+Fig.~\ref{fig:summer} contrasts probabilistic trajectories during Pakistan's peak summer heatwave week (2019-06-28--2019-07-04, max 22,598\,MW). \textbf{Raw 365d LightGBM} suffers catastrophic quantile overfitting: overall $\text{PICP}_{80}=57.3\%$ collapses to \textbf{49.6\%} in Summer ($\text{PICP}_{90}=66.0\%$), despite 80.7\% \emph{in-sample} training coverage \cite{romano2019conformalized}. Switching to a \textbf{validation-tuned Expanding Residual target ($y - y_{t-24}$)} dramatically cures this failure, lifting overall $\text{PICP}_{80}$ from 57.3\% to \textbf{76.3\%}, $\text{PICP}_{90}$ from 72.5\% to \textbf{87.3\%} (Summer \textbf{85.0\%}, best among all models), and cutting Summer $q_{95}$ Pinball loss by 41.8\% ($150.8 \to 87.8$\,MW).
+
+Among zero-shot TSFMs, \textbf{Chronos-Bolt ($L=720$\,h)} delivers near-exact 80\% nominal calibration overall ($\text{PICP}_{80}=79.9\%$, width 1,586\,MW) and in Summer (78.9\%; 80.1\% at 1,440\,h) alongside the best overall $q_{90}$ Pinball (107.5\,MW) and Summer $q_{90}$ Pinball (136.0\,MW at 1,440\,h), but lacks native $q_{05}/q_{95}$ tails. \textbf{Chronos-T5-Small ($L=720$\,h$^\ddagger$)} achieves the sharpest Summer upper tail ($q_{95}=82.3$\,MW) but exhibits persistent 90\%-interval under-coverage ($\text{PICP}_{90}=80.7\%$ overall; 83.4\% Summer), leaving a 6.6--9.3 percentage-point reliability gap.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.90\textwidth,trim=0 0 0 19bp,clip]{fig1_summer_peak_week.png}
+\caption{Finding 3 --- Peak summer heatwave week (2019-06-28--2019-07-04, max 22,598\,MW). Top: validation-tuned Expanding Residual LightGBM vs.\ Chronos-Bolt ($L=720$\,h). Bottom: Raw 365d LightGBM's severely overfit 90\% intervals repeatedly miss actual heatwave peaks, whereas Chronos-T5-Small ($L=720$\,h$^\ddagger$) tracks the escalation.}
+\label{fig:summer}
+\end{figure*}
+
+Fig.~\ref{fig:dm} displays full pairwise 24-hour block DM p-values ($T=365$), and Table~\ref{tab:holm} audits all \textbf{12 pre-specified headline comparisons} under unadjusted DM ($h=1$), Holm-Bonferroni (12 tests), 7-day Bartlett Newey-West HAC, and combined \textbf{Holm+HAC(7)} control. Exactly \textbf{5 of 12 tests survive at $\alpha=0.05$} under combined Holm+HAC(7): Chronos-Bolt context scaling over 168\,h (720\,h MAE $p=0.0152$; 336\,h CRPS $p=0.0424$; 720\,h CRPS $p=0.0062$) and long-context TSFM probabilistic superiority over MSTL-ETS (Bolt 720\,h CRPS $p=0.0152$; T5 720\,h$^\ddagger$ $q_{95}$ $p=0.0152$). Neither 720\,h vs.\ 336\,h nor any overall comparison against Residual LightGBM reaches significance after multiple-testing control.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.95\textwidth,trim=0 0 0 33bp,clip]{fig4_dm_heatmaps.png}
+\caption{Pairwise two-sided Diebold-Mariano p-value heatmaps strictly on non-overlapping 24-hour block losses ($T=365$ days) for (a) MAE and (b) CRPS$_{\text{core5}}$. Triangles ($\blacktriangledown$) denote lower row-model loss ($^*p<0.05$, $^{**}p<0.01$ unadjusted; see Table~\ref{tab:holm} for Holm+HAC control).}
 \label{fig:dm}
 \end{figure*}
 
-\section{Procedural Self-Audit and Limitations}
-A rigorous post-hoc audit of our own pipeline verified zero data leakage and caught three methodological subtleties that we resolved transparently:
+\begin{table}[!t]
+\centering
+\caption{Holm-Bonferroni (12 Tests) \& 7-Day Newey-West HAC Robustness Audit Across Headline DM Comparisons (5/12 Survive at $\alpha=0.05$, Marked \textbf{Bold}).}
+\label{tab:holm}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{llcccc}
+\toprule
+\textbf{Metric} & \textbf{Comparison (A vs.\ B) [Winner]} & \textbf{DM ($h\!=\!1$)} & \textbf{Holm(12)} & \textbf{HAC(7)} & \textbf{Holm+HAC} \\
+\midrule
+MAE & Bolt 336\,h vs.\ Bolt 168\,h [A] & 0.0095 & 0.0663 & 0.0083 & 0.0579 \\
+MAE & Bolt 720\,h vs.\ Bolt 168\,h [A] & 0.0013 & 0.0114 & 0.0014 & \textbf{0.0152} \\
+MAE & Bolt 720\,h vs.\ Bolt 336\,h [A] & 0.1182 & 0.4585 & 0.1628 & 0.5031 \\
+MAE & Bolt 720\,h vs.\ MSTL-ETS [A] & 0.0372 & 0.2234 & 0.0611 & 0.3462 \\
+MAE & Bolt 720\,h vs.\ Resid.\ LGBM [B] & 0.0738 & 0.3690 & 0.0577 & 0.3462 \\
+MAE & T5 720\,h$^\ddagger$ vs.\ Resid.\ LGBM [B] & 0.1146 & 0.4585 & 0.1258 & 0.5031 \\
+\midrule
+CRPS & Bolt 336\,h vs.\ Bolt 168\,h [A] & 0.0043 & 0.0343 & 0.0053 & \textbf{0.0424} \\
+CRPS & Bolt 720\,h vs.\ Bolt 168\,h [A] & 0.0007 & 0.0082 & 0.0005 & \textbf{0.0062} \\
+CRPS & Bolt 720\,h vs.\ MSTL-ETS [A] & 0.0004 & 0.0043 & 0.0017 & \textbf{0.0152} \\
+CRPS & Bolt 720\,h vs.\ Resid.\ LGBM [B] & 0.3490 & 0.6981 & 0.3114 & 0.6228 \\
+\midrule
+$q_{95}$ & T5 720\,h$^\ddagger$ vs.\ MSTL-ETS [A] & 0.0010 & 0.0103 & 0.0014 & \textbf{0.0152} \\
+$q_{95}$ & T5 720\,h$^\ddagger$ vs.\ Resid.\ LGBM [B] & 0.7651 & 0.7651 & 0.7780 & 0.7780 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\section{Procedural Self-Audit, Positioning, and Limitations}
+Beyond zero-leakage verification, our pipeline audit standardized CRPS quadrature on identical $\text{CRPS}_{\text{core5}}$ (within 0.87\% of analytical $\mathcal{N}(0,1)$ CRPS, eliminating up to 7.8\% mixed-grid bias), locked fixed-denominator PINAW ($R_{\text{test}}=17,061$\,MW), and separated validation-year tuning from test evaluation. Relative to Simeone's February~2026 ERCOT consumer-hardware TSFM benchmark \cite{simeone2026consumer}, our pilot contributes (i) forensic national-grid auditing on a developing-economy system, (ii) head-to-head evaluation against a strong residual-target tree baseline and biseasonal MSTL-ETS under Holm+HAC control, and (iii) artifact-free within-day spectral decomposition.
+
+We transparently document \textbf{five limitations} governing interpretation and Phase~2 design:
 \begin{enumerate}
-    \item \textbf{CRPS Quadrature Fairness:} Comparing non-uniform quantile grids (Chronos-Bolt's 9 deciles vs.\ MSTL/LightGBM's 7 quantiles) introduces up to 7.8\% quadrature mismatch on $\mathcal{N}(0,1)$. Standardizing on identical $\text{CRPS}_{\text{core5}}$ (within 0.88\% of analytical CRPS) plus exact 50-sample CRPS eliminated this bias completely.
-    \item \textbf{Fixed PINAW Normalization:} Using season-specific range denominators artificially inflates Summer PINAW relative to full-year PINAW; fixing $R_{\text{test}}=17,061$\,MW alongside physical MW widths ensures consistent sharpness comparison.
-    \item \textbf{Residual Global Temporal Overlap (Gap G9):} Although NTDC 2015--2020 is absent from disclosed TSFM pre-training corpora, its dates pre-date Chronos's training cutoff, leaving potential indirect exposure to global macro/weather regimes \cite{meyer2025benchmarking}. Phase~2 will incorporate Pakistan's \textbf{ISMO 2024--2025} post-cutoff grid series to eliminate cross-domain temporal overlap entirely.
+    \item \textbf{41 Pre-Existing Copied Archive Days:} Upstream utility duplication in 11.2\% of raw test days affects the Zenodo NTDC file; dual All-365 and Clean-324 reporting confirms identical model rankings.
+    \item \textbf{Load-Shedding Distortion:} NTDC \texttt{SYSLOAD} records \emph{served} load rather than unconstrained true demand during supply-deficit curtailment, introducing operational clipping absent from Western grids.
+    \item \textbf{COVID-19 Lockdown Inside Test Split:} Pakistan's March~23, 2020 nationwide lockdown suppresses demand during the final 39 days of the May~2019--Apr~2020 test split, contributing to flat YoY test load (+0.02\%).
+    \item \textbf{Univariate Scope Without Weather Covariates:} Exogenous temperature, humidity, and cooling degree-day series are absent in this univariate pilot, limiting heatwave anticipation across all models.
+    \item \textbf{Global Pre-Training Temporal Overlap (Gap G9):} Although NTDC 2015--2020 is absent from disclosed Chronos pre-training corpora, its dates pre-date the model's cutoff, leaving potential indirect exposure to contemporaneous global macro/weather regimes \cite{meyer2025benchmarking}. Phase~2 will evaluate post-cutoff Pakistan \textbf{ISMO 2024--2025} grid data to eliminate temporal overlap entirely.
 \end{enumerate}
 
 \section{Conclusion and Phase~2 Direction}
-This strictly leak-free diagnostic pilot on Pakistan's NTDC national grid demonstrates that procedural rigor materially alters scientific conclusions: lifting Meyer et al.'s 168\,h cap to 720\,h flips zero-shot TSFMs from trailing MSTL-ETS and LightGBM to outperforming both significantly in probabilistic skill; spectral analysis distinguishes median phase cancellation from generative collapse while revealing a novel context-smoothing trade-off in Chronos-Bolt; and probabilistic auditing exposes actionable tail under-coverage in both Chronos-T5 (80.7\%) and Quantile LightGBM (72.5\%). All raw predictions and 50-sample trajectories are preserved in a single reproducible Colab notebook, enabling immediate Phase~2 evaluation of \textbf{(i) rolling Adaptive Conformal Inference (ACI)} for distribution-free 90\% peak coverage, \textbf{(ii) causal inside-window frequency-split hybridization} to recover attenuated $<12$\,h ramping energy without retraining TSFM weights, and \textbf{(iii) post-cutoff ISMO 2024--2025 and European residential smart-meter validation}.
+This forensic diagnostic pilot on Pakistan's NTDC national grid demonstrates that methodological rigor materially sharpens TSFM conclusions. Lifting Meyer et al.'s 168\,h ceiling to $\ge 336$\,h yields Holm+HAC-verified gains over 168\,h before saturating at 720--1,440\,h; frozen zero-shot Chronos-Bolt (720\,h) and Chronos-T5 (720\,h$^\ddagger$) statistically match a strong validation-tuned local Residual LightGBM overall while running up to $16\times$ faster with zero training, beating MSTL-ETS decisively in probabilistic skill, and leading on extreme Summer heatwaves (Chronos-T5). Artifact-free within-day FFTs expose midnight stitching cliffs (672--821\,MW) and prove that Chronos-T5's 50 individual sample paths preserve 94.7\% of $<12$\,h intraday power---ruling out intrinsic generative spectral collapse. All raw predictions and 50-sample trajectories are preserved in one reproducible notebook, directly motivating Phase~2 work on \textbf{(i) Adaptive Conformal Inference (ACI)} to close Chronos-T5's 90\% tail coverage deficit, \textbf{(ii) causal within-day frequency-split hybridization} and temperature covariates, and \textbf{(iii) post-cutoff Pakistan ISMO 2024--2025 validation}.
 
-\begin{thebibliography}{10}
+\begin{thebibliography}{11}
 \bibitem{meyer2025benchmarking}
 M.~Meyer, D.~Zapata Gonzalez, S.~Kaltenpoth, and O.~M{\"u}ller, ``Benchmarking time series foundation models for short-term household electricity load forecasting,'' \textit{IEEE Access}, vol.~13, pp.~218141--218153, 2025.
 \bibitem{dube2026survey}
 D.~Dube, Y.~Xiang, W.~van Westering, F.~Zdrnja, K.~Kok, and N.~Meratnia, ``A survey and benchmark for household electricity forecasting: From statistical to foundation models,'' \textit{Energy Reports}, vol.~16, p.~109594, 2026.
 \bibitem{thutun2026classification}
 E.~T. Thu Tun, K.~Chapagain, Y.-C. Byun, P.~P. Phyo, and C.~Jeenanunta, ``Classification-enhanced and hybrid forecasting paradigms in recent short-term electricity load forecasting: A PRISMA-based systematic review,'' \textit{Energy Conversion and Management: X}, vol.~31, p.~102065, 2026.
+\bibitem{simeone2026consumer}
+L.~Simeone, ``Time series foundation models for energy load forecasting on consumer hardware: A multi-dimensional zero-shot benchmark,'' \textit{arXiv preprint arXiv:2602.10848}, Feb.\ 2026.
 \bibitem{ullah2023electricity}
 S.~Ullah et al., ``Short-term electric load forecasting using deep learning on Pakistan national grid data,'' \textit{PeerJ Computer Science}, vol.~9, e1541, 2023. [Online]. Available: \url{https://pmc.ncbi.nlm.nih.gov/articles/PMC10557505/}
 \bibitem{ansari2024chronos}
