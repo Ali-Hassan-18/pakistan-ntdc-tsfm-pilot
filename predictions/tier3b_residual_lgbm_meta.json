@@ -1,0 +1,57 @@
+{
+  "model_id": "Residual_Quantile_LightGBM",
+  "tier": 3,
+  "context_length": -1,
+  "history_mode": "expanding (2015-01..t_origin)",
+  "target": "y - lag_24",
+  "selected_on_val_2018_2019": {
+    "name": "reg_strong",
+    "n_estimators": 280,
+    "learning_rate": 0.03,
+    "num_leaves": 15,
+    "min_child_samples": 200,
+    "reg_alpha": 15.0,
+    "reg_lambda": 40.0,
+    "subsample": 0.8,
+    "colsample_bytree": 0.75
+  },
+  "val_summary": [
+    {
+      "name": "reg_strong",
+      "val_mae": 524.65,
+      "val_crps": 393.4,
+      "val_picp80": 72.76,
+      "val_picp90": 84.12
+    },
+    {
+      "name": "reg_medium",
+      "val_mae": 522.99,
+      "val_crps": 396.49,
+      "val_picp80": 70.42,
+      "val_picp90": 81.64
+    },
+    {
+      "name": "reg_light",
+      "val_mae": 523.34,
+      "val_crps": 401.98,
+      "val_picp80": 67.09,
+      "val_picp90": 80.35
+    }
+  ],
+  "refit_interval_days": 14,
+  "n_refits": 27,
+  "probabilistic": true,
+  "quantiles": [
+    0.05,
+    0.1,
+    0.2,
+    0.5,
+    0.8,
+    0.9,
+    0.95
+  ],
+  "wall_time_sec": 212.91,
+  "ms_per_day": 583.3,
+  "rss_mb_after": 335.9,
+  "device": "CPU (4 threads)"
+}
