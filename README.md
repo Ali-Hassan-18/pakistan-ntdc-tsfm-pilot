@@ -30,9 +30,8 @@ pakistan-ntdc-tsfm-pilot/
 ├── slides/
 │   └── Group6_Pakistan_NTDC_TSFM_Pilot.pptx              # Deliverable 2: Redesigned 8-slide editorial chart deck (PPTX)
 ├── report/
-│   ├── Group6_DS473_Pakistan_NTDC_TSFM_Pilot_IEEE.pdf    # Deliverable 3: Pure-black, hyphen-free 2-column IEEE PDF
-│   ├── Group6_DS473_Pakistan_NTDC_TSFM_Pilot_IEEE.tex    # LaTeX source (IEEEtran conference class)
-│   └── figures_bw/                                       # Pure monochrome/grayscale print figures for IEEE PDF
+│   ├── Group6_DS473_Pakistan_NTDC_TSFM_Pilot_IEEE.pdf    # Deliverable 3: Formal 2-column IEEE PDF (black text, full-color charts)
+│   └── Group6_DS473_Pakistan_NTDC_TSFM_Pilot_IEEE.tex    # LaTeX source (IEEEtran conference class)
 ├── results/
 │   ├── summary_results.csv                               # Full 365-day + Clean 324-day evaluation table
 │   ├── summer_peak_results.csv                           # Peak Summer (Jun–Aug 2019) breakdown

@@ -7,7 +7,6 @@
 \usepackage{multirow}
 \usepackage{url}
 \usepackage{microtype}
-\usepackage{flushend}
 \usepackage[none]{hyphenat}
 \usepackage[hidelinks]{hyperref}
 
@@ -24,23 +23,23 @@
 \renewcommand{\floatpagefraction}{0.80}
 \renewcommand{\dblfloatpagefraction}{0.80}
 
-% Remove IEEEtran's default em dashes after Abstract and Index Terms
+% Remove IEEEtran's default em dashes and bold body on Abstract and Index Terms
 \makeatletter
 \def\abstract{\normalfont
     \if@twocolumn
-      \@IEEEabskeysecsize\bfseries\textit{\abstractname}:\space\relax
+      \@IEEEabskeysecsize{\bfseries\textit{\abstractname}:}\space\relax
     \else
       \bgroup\par\addvspace{0.5\baselineskip}\centering\vspace{-1.78ex}\@IEEEabskeysecsize\textbf{\abstractname}\par\addvspace{0.5\baselineskip}\egroup\quotation\@IEEEabskeysecsize
     \fi\@IEEEgobbleleadPARNLSP}
 \def\IEEEkeywords{\normalfont
     \if@twocolumn
-      \@IEEEabskeysecsize\bfseries\textit{\IEEEkeywordsname}:\space\relax
+      \@IEEEabskeysecsize{\bfseries\textit{\IEEEkeywordsname}:}\space\relax
     \else
       \bgroup\par\addvspace{0.5\baselineskip}\centering\@IEEEabskeysecsize\textbf{\IEEEkeywordsname}\par\addvspace{0.5\baselineskip}\egroup\quotation\@IEEEabskeysecsize
     \fi\@IEEEgobbleleadPARNLSP}
 \makeatother
 
-\graphicspath{{figures_bw/}}
+\graphicspath{{../figures/}}
 
 \begin{document}
 
@@ -94,7 +93,7 @@ We evaluate the publicly archived, CC0~1.0 licensed \textbf{Pakistan NTDC Hourly
 
 \begin{figure*}[!t]
 \centering
-\includegraphics[width=0.83\textwidth]{fig0_eda_bw.png}
+\includegraphics[width=0.84\textwidth]{fig0_eda_diagnostics.png}
 \caption{Classical TSA and spectral EDA of Pakistan's NTDC national grid (2015 to 2020): (a) daily mean and peak trajectory showing the verified 24,786\,MW one hour digit typo (July 30, 2016) and locked May 2019 test split, (b) seasonal diurnal mean and $q_{95}$ profiles, (c) ACF confirming $\text{ACF}(24\,\text{h})=0.969 > \text{ACF}(168\,\text{h})=0.909$, and (d) baseline training Welch PSD variance decomposition.}
 \label{fig:eda}
 \end{figure*}
@@ -201,7 +200,7 @@ Third, engineering a strong local baseline changes the narrative honestly. While
 
 \begin{figure*}[!t]
 \centering
-\includegraphics[width=0.89\textwidth]{fig3_scaling_bw.png}
+\includegraphics[width=0.90\textwidth,trim=0 0 0 42,clip]{fig3_context_scaling.png}
 \caption{Finding 1: Multiseasonal context scaling ($L=168\to1440$\,h) on Pakistan's NTDC grid across (a) MAE, (b) common grid CRPS$_{\text{core5}}$, and (c) upper tail $q_{90}$ and $q_{95}$ Pinball Loss against MSTL ETS, Raw 365d LightGBM, and validation tuned Expanding Residual LightGBM.}
 \label{fig:scaling}
 \end{figure*}
@@ -217,7 +216,7 @@ Evaluating \textbf{artifact free within day 24 hour block FFTs} (Fig.~\ref{fig:p
 
 \begin{figure*}[!t]
 \centering
-\includegraphics[width=0.89\textwidth]{fig2_spectral_bw.png}
+\includegraphics[width=0.90\textwidth,trim=0 0 0 42,clip]{fig2_welch_psd_spectral.png}
 \caption{Finding 2: Artifact free within day (24\,h block) spectral diagnosis eliminating midnight stitching cliffs (480.9\,MW actual vs.\ 672 to 821\,MW stitched forecasts): (a) mean within day FFT power spectrum across diurnal and $<12$\,h intraday frequencies, and (b) clean $<12$\,h intraday power retention relative to actual load, contrasting median forecasters (46.6\% to 69.5\%) against Chronos T5's 50 individual sample paths (94.7\%).}
 \label{fig:psd}
 \end{figure*}
@@ -229,19 +228,26 @@ Among zero shot TSFMs, \textbf{Chronos Bolt ($L=720$\,h)} delivers near exact 80
 
 \begin{figure*}[!t]
 \centering
-\includegraphics[width=0.83\textwidth]{fig1_summer_bw.png}
+\includegraphics[width=0.86\textwidth,trim=0 0 0 28,clip]{fig1_summer_peak_week.png}
 \caption{Finding 3: Peak summer heatwave week (June 28 to July 4, 2019, max 22,598\,MW). Top: validation tuned Expanding Residual LightGBM vs.\ Chronos Bolt ($L=720$\,h). Bottom: Raw 365d LightGBM's severely overfit 90\% intervals repeatedly miss actual heatwave peaks, whereas Chronos T5 Small ($L=720$\,h$^\ddagger$) tracks the escalation.}
 \label{fig:summer}
 \end{figure*}
 
-Fig.~\ref{fig:dm} displays full pairwise 24 hour block DM p values ($T=365$), and Table~\ref{tab:holm} audits all \textbf{12 prespecified headline comparisons} under unadjusted DM ($h=1$), Holm Bonferroni (12 tests), 7 day Bartlett Newey West HAC, and combined \textbf{Holm+HAC(7)} control. Exactly \textbf{5 of 12 tests survive at $\alpha=0.05$} under combined Holm+HAC(7): Chronos Bolt context scaling over 168\,h (720\,h MAE $p=0.0152$; 336\,h CRPS $p=0.0424$; 720\,h CRPS $p=0.0062$) and long context TSFM probabilistic superiority over MSTL ETS (Bolt 720\,h CRPS $p=0.0152$; T5 720\,h$^\ddagger$ $q_{95}$ $p=0.0152$). Neither 720\,h vs.\ 336\,h nor any overall comparison against Residual LightGBM reaches significance after multiple testing control.
+Fig.~\ref{fig:dm} displays full pairwise 24 hour block DM p values ($T=365$), while Fig.~\ref{fig:lollipop} and Table~\ref{tab:holm} audit all \textbf{12 prespecified headline comparisons} under unadjusted DM ($h=1$), Holm Bonferroni (12 tests), 7 day Bartlett Newey West HAC, and combined \textbf{Holm+HAC(7)} control. Exactly \textbf{5 of 12 tests survive at $\alpha=0.05$} under combined Holm+HAC(7): Chronos Bolt context scaling over 168\,h (720\,h MAE $p=0.0152$; 336\,h CRPS $p=0.0424$; 720\,h CRPS $p=0.0062$) and long context TSFM probabilistic superiority over MSTL ETS (Bolt 720\,h CRPS $p=0.0152$; T5 720\,h$^\ddagger$ $q_{95}$ $p=0.0152$). Neither 720\,h vs.\ 336\,h nor any overall comparison against Residual LightGBM reaches significance after multiple testing control.
 
 \begin{figure*}[!t]
 \centering
-\includegraphics[width=0.88\textwidth]{fig4_dm_bw.png}
-\caption{Pairwise two sided Diebold Mariano p value heatmaps strictly on nonoverlapping 24 hour block losses ($T=365$ days) for (a) MAE and (b) CRPS$_{\text{core5}}$. Downward triangles ($\blacktriangledown$) denote lower row model loss ($^*p<0.05$, $^{**}p<0.01$ unadjusted; see Table~\ref{tab:holm} for Holm+HAC control).}
+\includegraphics[width=0.90\textwidth,trim=0 0 0 32,clip]{fig4_dm_heatmaps.png}
+\caption{Pairwise two sided Diebold Mariano p value heatmaps strictly on nonoverlapping 24 hour block losses ($T=365$ days) for (a) MAE and (b) CRPS$_{\text{core5}}$. Downward triangles ($\blacktriangledown$) denote lower row model loss ($^*p<0.05$, $^{**}p<0.01$ unadjusted; see Fig.~\ref{fig:lollipop} and Table~\ref{tab:holm} for Holm+HAC control).}
 \label{fig:dm}
 \end{figure*}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{fig5_holm_hac_lollipop.png}
+\caption{Holm Bonferroni (12 tests) plus 7 day Newey West HAC significance summary: 5 green tests cross $\alpha=0.05$ (context scaling over 168\,h and TSFM probabilistic superiority over MSTL ETS), while all 7 gray tests represent nonsignificant statistical ties including zero shot Chronos vs.\ Residual LightGBM.}
+\label{fig:lollipop}
+\end{figure}
 
 \begin{table}[!t]
 \centering
